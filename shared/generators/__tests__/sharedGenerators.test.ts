@@ -24,14 +24,16 @@ describe('Shared Registry & Generators', () => {
   // 1. Registry verification
   // -------------------------------------------------------------------------
   describe('Registry Registration & Metadata', () => {
-    it('registers all four required algorithms', () => {
+    it('registers all six required algorithms', () => {
       expect(traceRegistry['array-linear-search']).toBeDefined();
       expect(traceRegistry['bubble-sort']).toBeDefined();
       expect(traceRegistry['binary-search']).toBeDefined();
       expect(traceRegistry['linked-list-traversal']).toBeDefined();
+      expect(traceRegistry['bst-insertion']).toBeDefined();
+      expect(traceRegistry['graph-bfs']).toBeDefined();
 
-      expect(registryEntries).toHaveLength(4);
-      expect(getTraceEntries()).toHaveLength(4);
+      expect(registryEntries).toHaveLength(6);
+      expect(getTraceEntries()).toHaveLength(6);
     });
 
     it('all registry entries have id, label, group, and load function', () => {
@@ -59,11 +61,25 @@ describe('Shared Registry & Generators', () => {
         expect(trace.id).toBe(entry.id);
       }
 
-      // Explicit check for all 4 algorithm IDs
+      // Explicit check for all 6 algorithm IDs
       expect(traceRegistry['array-linear-search'].load().id).toBe('array-linear-search');
       expect(traceRegistry['bubble-sort'].load().id).toBe('bubble-sort');
       expect(traceRegistry['binary-search'].load().id).toBe('binary-search');
       expect(traceRegistry['linked-list-traversal'].load().id).toBe('linked-list-traversal');
+      expect(traceRegistry['bst-insertion'].load().id).toBe('bst-insertion');
+      expect(traceRegistry['graph-bfs'].load().id).toBe('graph-bfs');
+    });
+
+    it('every registered algorithm includes complete complexity metadata', () => {
+      for (const entry of registryEntries) {
+        const trace = entry.load();
+        expect(trace.complexity).toBeDefined();
+        expect(trace.complexity?.time.best).toBeTruthy();
+        expect(trace.complexity?.time.average).toBeTruthy();
+        expect(trace.complexity?.time.worst).toBeTruthy();
+        expect(trace.complexity?.space).toBeTruthy();
+        expect(trace.complexity?.notes).toBeTruthy();
+      }
     });
 
     it('preserves backward compatibility for legacy frontend algorithm ID "linear-search"', () => {

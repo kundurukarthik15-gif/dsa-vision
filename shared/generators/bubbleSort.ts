@@ -195,6 +195,16 @@ export function generateBubbleSortTrace(input: number[]): Trace {
     algorithm: 'bubble-sort',
     code: BUBBLE_SORT_CODE,
     input: [...input],
+    complexity: {
+      time: {
+        best: 'O(n)',
+        average: 'O(n^2)',
+        worst: 'O(n^2)',
+      },
+      space: 'O(1)',
+      notes:
+        'Uses an early-exit swapped flag: an already-sorted array completes in a single O(n) pass. Sorts in-place with O(1) auxiliary space.',
+    },
     totalSteps: steps.length,
     steps,
   };

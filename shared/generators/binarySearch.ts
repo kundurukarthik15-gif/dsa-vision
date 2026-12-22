@@ -236,6 +236,16 @@ export function generateBinarySearchTrace(input: BinarySearchInput): Trace {
     algorithm: 'binary-search',
     code: BINARY_SEARCH_CODE,
     input: { array: [...array], target },
+    complexity: {
+      time: {
+        best: 'O(1)',
+        average: 'O(log n)',
+        worst: 'O(log n)',
+      },
+      space: 'O(1)',
+      notes:
+        'Requires the input array to be pre-sorted in ascending order. This iterative implementation halves the search interval each step using O(1) auxiliary space.',
+    },
     totalSteps: steps.length,
     steps,
   };

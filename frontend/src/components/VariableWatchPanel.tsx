@@ -42,11 +42,11 @@ const VariableWatchPanel = () => {
         padding: '12px',
         minWidth: '220px',
         fontSize: '13px',
-        backgroundColor: '#ffffff',
-        border: '1px solid #e5e7eb',
+        backgroundColor: '#0f172a',
+        border: '1px solid #1e293b',
         borderRadius: 8,
         boxSizing: 'border-box',
-        color: '#1f2937',
+        color: '#e2e8f0',
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
@@ -60,7 +60,7 @@ const VariableWatchPanel = () => {
           alignItems: 'center',
           justifyContent: 'space-between',
           paddingBottom: 8,
-          borderBottom: '1px solid #e5e7eb',
+          borderBottom: '1px solid #1e293b',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -79,7 +79,7 @@ const VariableWatchPanel = () => {
               fontSize: '13px',
               fontWeight: 600,
               margin: 0,
-              color: '#111827',
+              color: '#f8fafc',
             }}
           >
             Variables
@@ -90,8 +90,8 @@ const VariableWatchPanel = () => {
             style={{
               fontSize: '11px',
               fontWeight: 500,
-              color: '#6b7280',
-              backgroundColor: '#f3f4f6',
+              color: '#cbd5e1',
+              backgroundColor: '#1e293b',
               padding: '1px 6px',
               borderRadius: 9999,
             }}
@@ -106,7 +106,7 @@ const VariableWatchPanel = () => {
         <div
           style={{
             padding: '16px 8px',
-            color: '#6b7280',
+            color: '#94a3b8',
             fontStyle: 'italic',
             textAlign: 'center',
           }}
@@ -142,8 +142,8 @@ const VariableWatchPanel = () => {
                   gap: 8,
                   padding: '6px 8px',
                   borderRadius: 6,
-                  backgroundColor: isChanged ? 'rgba(254, 240, 138, 0.25)' : '#f9fafb',
-                  border: isChanged ? '1px solid #fde047' : '1px solid #f3f4f6',
+                  backgroundColor: isChanged ? 'rgba(245, 158, 11, 0.14)' : '#020617',
+                  border: isChanged ? '1px solid #d97706' : '1px solid #1e293b',
                   transition: 'background-color 0.3s ease, border-color 0.3s ease',
                 }}
               >
@@ -162,7 +162,7 @@ const VariableWatchPanel = () => {
                       fontFamily: MONO_FONT,
                       fontWeight: 600,
                       fontSize: '13px',
-                      color: '#111827',
+                      color: '#f8fafc',
                     }}
                   >
                     {variable.name}
@@ -172,8 +172,8 @@ const VariableWatchPanel = () => {
                     <span
                       style={{
                         fontSize: '11px',
-                        color: '#6b7280',
-                        backgroundColor: '#e5e7eb',
+                        color: '#cbd5e1',
+                        backgroundColor: '#1e293b',
                         padding: '1px 5px',
                         borderRadius: 4,
                       }}
@@ -187,8 +187,8 @@ const VariableWatchPanel = () => {
                     <span
                       style={{
                         fontSize: '11px',
-                        color: '#4b5563',
-                        backgroundColor: '#e0e7ff',
+                        color: '#c7d2fe',
+                        backgroundColor: 'rgba(49, 46, 129, 0.45)',
                         padding: '1px 5px',
                         borderRadius: 4,
                       }}
@@ -207,9 +207,9 @@ const VariableWatchPanel = () => {
                     fontWeight: 600,
                     padding: '2px 8px',
                     borderRadius: 4,
-                    backgroundColor: isChanged ? '#fef08a' : '#ffffff',
-                    color: isChanged ? '#854d0e' : '#1f2937',
-                    border: isChanged ? '1px solid #facc15' : '1px solid #d1d5db',
+                    backgroundColor: isChanged ? 'rgba(245, 158, 11, 0.25)' : '#1e293b',
+                    color: isChanged ? '#fcd34d' : '#f1f5f9',
+                    border: isChanged ? '1px solid #f59e0b' : '1px solid #334155',
                     transition: 'background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease',
                     whiteSpace: 'nowrap',
                   }}

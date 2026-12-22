@@ -70,18 +70,18 @@ const PlaybackControls = () => {
     borderRadius: 6,
     borderWidth: '1px',
     borderStyle: 'solid',
-    borderColor: '#d1d5db',
-    backgroundColor: '#ffffff',
-    color: '#374151',
+    borderColor: '#334155',
+    backgroundColor: '#1e293b',
+    color: '#e2e8f0',
     cursor: 'pointer',
     transition: 'background-color 0.15s ease, border-color 0.15s ease',
   };
 
   const disabledButtonStyle: React.CSSProperties = {
     ...buttonStyle,
-    opacity: 0.45,
+    opacity: 0.4,
     cursor: 'not-allowed',
-    backgroundColor: '#f3f4f6',
+    backgroundColor: '#0f172a',
   };
 
   return (
@@ -93,8 +93,8 @@ const PlaybackControls = () => {
         flexWrap: 'wrap',
         gap: 12,
         padding: '10px 16px',
-        backgroundColor: '#f9fafb',
-        border: '1px solid #e5e7eb',
+        backgroundColor: '#0f172a',
+        border: '1px solid #1e293b',
         borderRadius: 8,
         fontFamily: 'sans-serif',
         boxSizing: 'border-box',
@@ -136,8 +136,8 @@ const PlaybackControls = () => {
               ? disabledButtonStyle
               : {
                   ...buttonStyle,
-                  backgroundColor: '#2563eb',
-                  borderColor: '#1d4ed8',
+                  backgroundColor: '#4f46e5',
+                  borderColor: '#4338ca',
                   color: '#ffffff',
                 }
           }
@@ -188,7 +188,7 @@ const PlaybackControls = () => {
             alignItems: 'center',
             gap: 6,
             fontSize: '13px',
-            color: '#4b5563',
+            color: '#94a3b8',
             fontWeight: 500,
           }}
         >
@@ -201,9 +201,9 @@ const PlaybackControls = () => {
               padding: '4px 8px',
               fontSize: '13px',
               borderRadius: 6,
-              border: '1px solid #d1d5db',
-              backgroundColor: hasTrace ? '#ffffff' : '#f3f4f6',
-              color: '#374151',
+              border: '1px solid #334155',
+              backgroundColor: hasTrace ? '#020617' : '#0f172a',
+              color: '#f8fafc',
               cursor: hasTrace ? 'pointer' : 'not-allowed',
             }}
             aria-label="Playback speed selector"
@@ -221,10 +221,10 @@ const PlaybackControls = () => {
           style={{
             fontSize: '13px',
             fontWeight: 600,
-            color: '#1f2937',
+            color: '#e2e8f0',
             padding: '4px 10px',
-            backgroundColor: '#ffffff',
-            border: '1px solid #e5e7eb',
+            backgroundColor: '#1e293b',
+            border: '1px solid #334155',
             borderRadius: 6,
             minWidth: 84,
             textAlign: 'center',

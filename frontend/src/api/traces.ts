@@ -1,4 +1,5 @@
 import { validateTrace, type Trace } from '../types/vep';
+import { buildApiUrl } from './httpClient';
 
 export interface TraceMetadata {
   id: string;
@@ -33,7 +34,7 @@ export interface CustomLinearSearchInput {
 export async function fetchTraces(signal?: AbortSignal): Promise<TraceMetadata[]> {
   let res: Response;
   try {
-    res = await fetch('/api/traces', { signal });
+    res = await fetch(buildApiUrl('/api/traces'), { signal });
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
       throw error;
@@ -108,7 +109,7 @@ export async function fetchTraceById(id: string, signal?: AbortSignal): Promise<
 
   let res: Response;
   try {
-    res = await fetch(`/api/traces/${encodeURIComponent(id)}`, { signal });
+    res = await fetch(buildApiUrl(`/api/traces/${encodeURIComponent(id)}`), { signal });
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
       throw error;
@@ -168,7 +169,7 @@ export async function generateCustomLinearSearchTrace(
 ): Promise<Trace> {
   let res: Response;
   try {
-    res = await fetch('/api/traces/array-linear-search/generate', {
+    res = await fetch(buildApiUrl('/api/traces/array-linear-search/generate'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

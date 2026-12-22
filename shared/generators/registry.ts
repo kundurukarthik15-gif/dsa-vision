@@ -6,6 +6,8 @@ import {
 } from './linearSearch.js';
 import { bubbleSortGenerator } from './bubbleSort.js';
 import { binarySearchGenerator } from './binarySearch.js';
+import { bstInsertionGenerator } from './bstInsertion.js';
+import { graphBfsGenerator } from './graphBfs.js';
 import linkedListTraversal from './fixtures/linked-list-traversal.json' with { type: 'json' };
 
 // ---------------------------------------------------------------------------
@@ -47,6 +49,18 @@ export const traceRegistry: Record<string, TraceEntry> = {
     label: 'Linked List Traversal',
     group: 'dsa',
     load: () => validateTrace(linkedListTraversal),
+  },
+  'bst-insertion': {
+    id: 'bst-insertion',
+    label: 'BST Insertion',
+    group: 'dsa',
+    load: () => bstInsertionGenerator.generate(bstInsertionGenerator.defaultInput),
+  },
+  'graph-bfs': {
+    id: 'graph-bfs',
+    label: 'Graph BFS',
+    group: 'dsa',
+    load: () => graphBfsGenerator.generate(graphBfsGenerator.defaultInput),
   },
 };
 

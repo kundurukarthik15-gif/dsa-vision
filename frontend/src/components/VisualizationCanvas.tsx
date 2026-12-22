@@ -13,11 +13,15 @@ import 'reactflow/dist/style.css';
 import { usePlaybackStore, useCurrentStep } from '../store/playbackStore';
 import ArrayCellNode from './nodes/ArrayCellNode';
 import LinkedListNode from './nodes/LinkedListNode';
+import TreeNode from './nodes/TreeNode';
+import GraphNode from './nodes/GraphNode';
 
 // 1. Module-level nodeTypes definition to prevent re-renders
 const nodeTypes = {
   'array-cell': ArrayCellNode,
   'linked-list-node': LinkedListNode,
+  'tree-node': TreeNode,
+  'graph-node': GraphNode,
 };
 
 const VisualizationCanvas = () => {
@@ -42,6 +46,7 @@ const VisualizationCanvas = () => {
         value: n.value,
         highlight: n.highlight ?? 'idle',
         label: n.label,
+        metadata: n.metadata,
       },
       draggable: false,
       selectable: false,
@@ -62,6 +67,8 @@ const VisualizationCanvas = () => {
       id: e.id,
       source: e.from,
       target: e.to,
+      sourceHandle: e.sourceHandle,
+      targetHandle: e.targetHandle,
       label: e.label,
       type: 'smoothstep',
       animated: e.highlight === 'active',
@@ -76,14 +83,14 @@ const VisualizationCanvas = () => {
         style={{
           width: '100%',
           height: 600,
-          border: '1px solid #ddd',
+          border: '1px solid #1e293b',
           borderRadius: 8,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#6b7280',
+          color: '#94a3b8',
           fontFamily: 'sans-serif',
-          backgroundColor: '#f9fafb',
+          backgroundColor: '#0f172a',
         }}
       >
         <p>No visualization step to display. Please load a trace.</p>
@@ -96,10 +103,11 @@ const VisualizationCanvas = () => {
       style={{
         width: '100%',
         height: '600px',
-        border: '1px solid #ddd',
+        border: '1px solid #1e293b',
         borderRadius: 8,
         overflow: 'hidden',
         position: 'relative',
+        backgroundColor: '#0f172a',
       }}
     >
       <ReactFlow
@@ -112,9 +120,12 @@ const VisualizationCanvas = () => {
         elementsSelectable={false}
         proOptions={{ hideAttribution: false }}
       >
-        <Background />
+        <Background color="#334155" gap={20} />
         <Controls showInteractive={false} />
-        <MiniMap />
+        <MiniMap
+          style={{ backgroundColor: '#020617', border: '1px solid #1e293b' }}
+          maskColor="rgba(2, 6, 23, 0.7)"
+        />
       </ReactFlow>
     </div>
   );

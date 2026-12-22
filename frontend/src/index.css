@@ -109,3 +109,30 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+@keyframes dsa-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.dsa-skeleton {
+  background-color: #e5e7eb;
+  animation: dsa-skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.dsa-skeleton-dark {
+  background-color: #2e303a;
+  animation: dsa-skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsa-skeleton,
+  .dsa-skeleton-dark {
+    animation: none;
+  }
+}

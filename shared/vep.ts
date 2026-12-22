@@ -83,6 +83,8 @@ export const EdgeSchema = z.object({
   label: z.string().optional(),
   directed: z.boolean().default(true),
   highlight: HighlightStateEnum.default("idle"),
+  sourceHandle: z.string().optional(),
+  targetHandle: z.string().optional(),
 }).strict();
 
 // 5. Variable schema
@@ -164,7 +166,19 @@ export const StepSchema = z.object({
     }
   );
 
-// 7. Trace schema
+// 7. Complexity schema
+
+export const ComplexitySchema = z.object({
+  time: z.object({
+    best: z.string(),
+    average: z.string(),
+    worst: z.string(),
+  }).strict(),
+  space: z.string(),
+  notes: z.string().optional(),
+}).strict();
+
+// 8. Trace schema
 
 export const TraceSchema = z.object({
   id: z.string(),
@@ -175,6 +189,7 @@ export const TraceSchema = z.object({
   algorithm: z.string(),
   code: z.string().optional(),
   input: z.unknown().optional(),
+  complexity: ComplexitySchema.optional(),
   totalSteps: z.number().int().positive(),
   steps: z.array(StepSchema).min(1),
   metadata: z.record(z.string(), z.unknown()).optional(),
@@ -191,15 +206,16 @@ export const TraceSchema = z.object({
     }
   );
 
-// 8. Inferred TypeScript types
+// 9. Inferred TypeScript types
 
 export type Node = z.infer<typeof NodeSchema>;
 export type Edge = z.infer<typeof EdgeSchema>;
 export type Variable = z.infer<typeof VariableSchema>;
 export type Step = z.infer<typeof StepSchema>;
+export type Complexity = z.infer<typeof ComplexitySchema>;
 export type Trace = z.infer<typeof TraceSchema>;
 
-// 9. Validation helpers
+// 10. Validation helpers
 
 export function validateTrace(data: unknown): Trace {
   return TraceSchema.parse(data);

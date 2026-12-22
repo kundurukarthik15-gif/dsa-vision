@@ -1,0 +1,14 @@
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+/frontend/
+/docs/
+/supabase/
+/references/
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.log
+.git/

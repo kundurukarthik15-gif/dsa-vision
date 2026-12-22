@@ -69,20 +69,22 @@ describe("Backend API Endpoints", () => {
     expect(res.body.status).toBe("ok");
   });
 
-  it("GET /api/traces returns four registered algorithm entries", async () => {
+  it("GET /api/traces returns registered algorithm entries", async () => {
     const res = await request<{
       traces: Array<{ id: string; label: string; group: string }>;
     }>(app, "GET", "/api/traces");
 
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.traces)).toBe(true);
-    expect(res.body.traces).toHaveLength(4);
+    expect(res.body.traces).toHaveLength(6);
 
     const ids = res.body.traces.map((t) => t.id);
     expect(ids).toContain("array-linear-search");
     expect(ids).toContain("bubble-sort");
     expect(ids).toContain("binary-search");
     expect(ids).toContain("linked-list-traversal");
+    expect(ids).toContain("bst-insertion");
+    expect(ids).toContain("graph-bfs");
 
     for (const item of res.body.traces) {
       expect(typeof item.id).toBe("string");
@@ -127,6 +129,72 @@ describe("Backend API Endpoints", () => {
     expect(res.body.trace.id).toBe("array-linear-search");
     expect(res.body.trace.algorithm).toBe("linear-search");
     expect(isValidTrace(res.body.trace)).toBe(true);
+  });
+
+  it("GET /api/traces/bst-insertion returns valid BST Insertion trace with complexity and tree structure", async () => {
+    const res = await request<{ trace: Trace }>(
+      app,
+      "GET",
+      "/api/traces/bst-insertion"
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body.trace.id).toBe("bst-insertion");
+    expect(isValidTrace(res.body.trace)).toBe(true);
+    expect(res.body.trace.complexity?.time.worst).toBe("O(n)");
+
+    const finalStep = res.body.trace.steps[res.body.trace.steps.length - 1];
+    expect(finalStep.nodes).toHaveLength(8);
+    expect(finalStep.nodes.every((n) => n.kind === "tree-node")).toBe(true);
+
+    const insertedNode = finalStep.nodes.find((n) => n.id === "bst-node-45");
+    expect(insertedNode).toBeDefined();
+    expect(insertedNode?.value).toBe(45);
+    expect(insertedNode?.highlight).toBe("success");
+
+    expect(finalStep.edges).toHaveLength(7);
+    const insertedEdge = finalStep.edges.find(
+      (e) => e.from === "bst-node-40" && e.to === "bst-node-45"
+    );
+    expect(insertedEdge).toBeDefined();
+    expect(insertedEdge?.sourceHandle).toBe("right");
+    expect(insertedEdge?.targetHandle).toBe("top");
+    expect(
+      finalStep.edges.every(
+        (e) =>
+          (e.sourceHandle === "left" || e.sourceHandle === "right") &&
+          e.targetHandle === "top"
+      )
+    ).toBe(true);
+  });
+
+  it("GET /api/traces/graph-bfs returns valid Graph BFS trace with seven nodes and disconnected G", async () => {
+    const res = await request<{ trace: Trace }>(
+      app,
+      "GET",
+      "/api/traces/graph-bfs"
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body.trace.id).toBe("graph-bfs");
+    expect(isValidTrace(res.body.trace)).toBe(true);
+    expect(res.body.trace.complexity?.time.worst).toBe("O(V + E)");
+
+    const finalStep = res.body.trace.steps[res.body.trace.steps.length - 1];
+    expect(finalStep.nodes).toHaveLength(7);
+    expect(finalStep.nodes.every((n) => n.kind === "graph-node")).toBe(true);
+
+    for (const label of ["A", "B", "C", "D", "E", "F"]) {
+      const node = finalStep.nodes.find((n) => n.id === `node-${label}`);
+      expect(node).toBeDefined();
+      expect(node?.highlight).toBe("success");
+      expect(node?.metadata?.isVisited).toBe(true);
+    }
+
+    const disconnectedNode = finalStep.nodes.find((n) => n.id === "node-G");
+    expect(disconnectedNode).toBeDefined();
+    expect(disconnectedNode?.highlight).toBe("idle");
+    expect(disconnectedNode?.metadata?.isVisited).toBe(false);
   });
 
   it("GET /api/traces/:id returns HTTP 404 with JSON error for unknown ID", async () => {

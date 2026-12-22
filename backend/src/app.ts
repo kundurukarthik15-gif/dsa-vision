@@ -1,4 +1,4 @@
-import express, { Request, Response } from "express";
+import express, { NextFunction, Request, Response } from "express";
 import cors from "cors";
 import { z } from "zod";
 import {
@@ -7,12 +7,45 @@ import {
   generateLinearSearchTrace,
   validateTrace,
 } from "../../shared/index.js";
+import { createAnonClient, createUserScopedClient } from "./supabase/client.js";
+import { createRequireAuth } from "./middleware/requireAuth.js";
+import { createProfileRouter } from "./routes/profile.js";
+import { createProgressRouter } from "./routes/progress.js";
+import { createGeneratorRouter } from "./routes/generator.js";
+import { createVisualizersRouter } from "./routes/visualizers.js";
+import { createProjectsRouter } from "./routes/projects.js";
+import { createExecutionRunsRouter } from "./routes/executionRuns.js";
+import { createAnalyzeRouter } from "./routes/analyze.js";
+import { createAssistantRouter } from "./routes/assistant.js";
+import { createCatalogRouter } from "./routes/catalog.js";
+import { createPracticeRouter } from "./routes/practice.js";
+import {
+  generateVisualizerConfig,
+  type GeneratorDependencies,
+} from "./generator/traceGenerator.js";
+import type { analyzeCode } from "./analyzer/codeAnalyzer.js";
+import type { chatWithCoDeveloper } from "./assistant/coDeveloper.js";
 
 export interface AppDependencies {
   getTrace: typeof getTrace;
   getTraceEntries: typeof getTraceEntries;
   generateLinearSearchTrace: typeof generateLinearSearchTrace;
   validateTrace: typeof validateTrace;
+  createUserScopedClient: typeof createUserScopedClient;
+  createAnonClient?: typeof createAnonClient;
+  generateVisualizerConfig?: typeof generateVisualizerConfig;
+  analyzeCode?: typeof analyzeCode;
+  chatWithCoDeveloper?: typeof chatWithCoDeveloper;
+  generatorDeps?: GeneratorDependencies;
+  corsOrigins?: string[];
+}
+
+function parseCorsOrigins(rawOrigin: string | undefined): string[] {
+  const source = rawOrigin && rawOrigin.trim() !== "" ? rawOrigin : "http://localhost:5173";
+  return source
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter((origin) => origin !== "");
 }
 
 const CustomLinearSearchRequestSchema = z
@@ -31,11 +64,29 @@ export function createApp(customDeps: Partial<AppDependencies> = {}) {
     getTraceEntries,
     generateLinearSearchTrace,
     validateTrace,
+    createUserScopedClient,
+    createAnonClient,
     ...customDeps,
   };
+  const allowedOrigins = deps.corsOrigins ?? parseCorsOrigins(process.env.CORS_ORIGIN);
+  const requireAuth = createRequireAuth({
+    createUserScopedClient: deps.createUserScopedClient,
+  });
   const app = express();
 
-  app.use(cors());
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error("CORS origin not allowed"));
+      },
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+    })
+  );
   app.use(express.json());
 
   app.get("/health", (_req: Request, res: Response) => {
@@ -126,6 +177,70 @@ export function createApp(customDeps: Partial<AppDependencies> = {}) {
         message: "Failed to load algorithm trace.",
       });
     }
+  });
+
+  app.use(
+    "/api/generator",
+    createGeneratorRouter({
+      generateVisualizerConfig: deps.generateVisualizerConfig,
+      generatorDeps: deps.generatorDeps,
+    })
+  );
+  app.use(
+    "/api/catalog",
+    createCatalogRouter({
+      generateVisualizerConfig: deps.generateVisualizerConfig,
+      generatorDeps: deps.generatorDeps,
+    })
+  );
+  app.use("/api/practice", createPracticeRouter());
+  app.use(
+    "/api/analyze",
+    createAnalyzeRouter({
+      analyzeCode: deps.analyzeCode,
+      generatorDeps: deps.generatorDeps,
+    })
+  );
+  app.use(
+    "/api/assistant",
+    createAssistantRouter({
+      chatWithCoDeveloper: deps.chatWithCoDeveloper,
+      generatorDeps: deps.generatorDeps,
+    })
+  );
+  app.use(
+    "/api/visualizers",
+    createVisualizersRouter({
+      requireAuth,
+      createAnonClient: deps.createAnonClient,
+    })
+  );
+  app.use("/api/projects", createProjectsRouter({ requireAuth }));
+  app.use("/api/execution-runs", createExecutionRunsRouter({ requireAuth }));
+  app.use("/api/me", requireAuth, createProfileRouter());
+  app.use("/api/progress", requireAuth, createProgressRouter());
+
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof Error && err.message === "CORS origin not allowed") {
+      return res.status(403).json({
+        error: "Forbidden",
+        message: "Origin not allowed by CORS policy.",
+      });
+    }
+
+    const maybeHttpErr = err as { status?: unknown };
+    if (err instanceof SyntaxError && maybeHttpErr.status === 400) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "Malformed JSON request body.",
+      });
+    }
+
+    console.error("Unhandled Express error:", err);
+    return res.status(500).json({
+      error: "Internal Server Error",
+      message: "An unexpected error occurred.",
+    });
   });
 
   return app;

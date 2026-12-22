@@ -225,6 +225,16 @@ export function generateLinearSearchTrace(input: LinearSearchInput): Trace {
     algorithm: 'linear-search',
     code: LINEAR_SEARCH_CODE,
     input: { array, target },
+    complexity: {
+      time: {
+        best: 'O(1)',
+        average: 'O(n)',
+        worst: 'O(n)',
+      },
+      space: 'O(1)',
+      notes:
+        'Checks elements sequentially from index 0 and stops immediately on the first match. Auxiliary space is O(1) for the loop index and result state.',
+    },
     totalSteps: steps.length,
     steps: steps.map((s) => ({
       ...s,

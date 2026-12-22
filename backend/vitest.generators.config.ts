@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 export default defineConfig({
   resolve: {
     alias: {
+      '@shared': resolve(import.meta.dirname, '../shared'),
       // Ensure single instances and resolve frontend packages
       zod: resolve(import.meta.dirname, '../frontend/node_modules/zod/index.js'),
       react: resolve(import.meta.dirname, '../frontend/node_modules/react'),
@@ -18,7 +19,12 @@ export default defineConfig({
       '../frontend/src/generators/__tests__/**/*.test.ts',
       '../shared/generators/__tests__/**/*.test.ts',
       '../frontend/src/api/__tests__/**/*.test.ts',
+      '../frontend/src/auth/__tests__/**/*.test.ts',
       '../frontend/src/components/__tests__/**/*.test.ts',
+      '../frontend/src/pages/__tests__/**/*.test.ts',
+      '../frontend/src/templates/__tests__/**/*.test.ts',
+      '../frontend/src/dashboard/__tests__/**/*.test.ts',
+      '../frontend/src/hooks/__tests__/**/*.test.ts',
     ],
   },
 });

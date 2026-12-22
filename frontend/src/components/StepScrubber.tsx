@@ -38,8 +38,8 @@ const StepScrubber = () => {
         flexDirection: 'column',
         gap: '8px',
         padding: '12px 16px',
-        backgroundColor: '#f9fafb',
-        border: '1px solid #e5e7eb',
+        backgroundColor: '#0f172a',
+        border: '1px solid #1e293b',
         borderRadius: 8,
         boxSizing: 'border-box',
         width: '100%',
@@ -63,7 +63,7 @@ const StepScrubber = () => {
               width: 8,
               height: 8,
               borderRadius: '50%',
-              backgroundColor: '#2563eb',
+              backgroundColor: '#6366f1',
             }}
             aria-hidden="true"
           />
@@ -73,7 +73,7 @@ const StepScrubber = () => {
               fontWeight: 600,
               textTransform: 'uppercase',
               letterSpacing: '0.05em',
-              color: '#4b5563',
+              color: '#94a3b8',
             }}
           >
             Step Scrubber
@@ -85,11 +85,11 @@ const StepScrubber = () => {
             fontSize: '13px',
             fontWeight: 600,
             fontFamily: MONO_FONT,
-            color: '#1f2937',
+            color: '#e2e8f0',
             padding: '2px 8px',
             borderRadius: 4,
-            backgroundColor: '#ffffff',
-            border: '1px solid #e5e7eb',
+            backgroundColor: '#1e293b',
+            border: '1px solid #334155',
           }}
         >
           Step {currentDisplay} / {totalDisplay}
@@ -117,7 +117,7 @@ const StepScrubber = () => {
           style={{
             width: '100%',
             height: '6px',
-            accentColor: '#2563eb',
+            accentColor: '#6366f1',
             cursor: total <= 1 ? 'not-allowed' : 'pointer',
             margin: 0,
           }}
@@ -157,9 +157,9 @@ const StepScrubber = () => {
                   width: isActive ? '12px' : '6px',
                   height: isActive ? '12px' : '6px',
                   borderRadius: '50%',
-                  backgroundColor: isActive ? '#ea580c' : '#cbd5e1',
-                  border: isActive ? '2px solid #ffffff' : 'none',
-                  boxShadow: isActive ? '0 0 0 1.5px #ea580c' : 'none',
+                  backgroundColor: isActive ? '#f97316' : '#475569',
+                  border: isActive ? '2px solid #0f172a' : 'none',
+                  boxShadow: isActive ? '0 0 0 1.5px #f97316' : 'none',
                   padding: 0,
                   cursor: 'pointer',
                   transition: 'all 0.15s ease',
