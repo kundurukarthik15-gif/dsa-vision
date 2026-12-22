@@ -68,62 +68,131 @@ function buildCodeLines(rawCode: string): CodeLine[] {
 function parseEntrypointMeta(
   rawCode: string,
   language: SupportedLanguage
-): { fnName: string; params: string[]; isClassMethod: boolean } | null {
+): { fnName: string; params: string[]; typedParams: Array<{ name: string; typeHint: string }>; isClassMethod: boolean } | null {
+  const parseParamList = (raw: string, dropSelf: boolean) =>
+    raw
+      .split(",")
+      .map((segment) => {
+        const clean = segment.trim();
+        if (!clean) return null;
+        const [lhs, rhs] = clean.split("=");
+        const [namePart, typePart] = (lhs ?? "").split(":");
+        const name = (namePart ?? "").trim();
+        const typeHint = (typePart ?? "").trim().toLowerCase();
+        if (!name || (dropSelf && name === "self")) return null;
+        if (!rhs && !/^[a-zA-Z_$][\w$]*$/.test(name)) return null;
+        return { name, typeHint };
+      })
+      .filter((item): item is { name: string; typeHint: string } => item !== null);
+
   if (language === "python") {
     const classMatch = /class\s+Solution[\s\S]*?def\s+([a-zA-Z_]\w*)\s*\(([^)]*)\)/.exec(rawCode);
     if (classMatch?.[1]) {
-      const params = (classMatch[2] ?? "")
-        .split(",")
-        .map((p) => p.trim().split(":")[0]?.split("=")[0]?.trim() ?? "")
-        .filter((p) => p.length > 0 && p !== "self");
-      return { fnName: classMatch[1], params, isClassMethod: true };
+      const typedParams = parseParamList(classMatch[2] ?? "", true);
+      return {
+        fnName: classMatch[1],
+        params: typedParams.map((p) => p.name),
+        typedParams,
+        isClassMethod: true,
+      };
     }
     const fnMatch = /^\s*def\s+([a-zA-Z_]\w*)\s*\(([^)]*)\)/m.exec(rawCode);
     if (fnMatch?.[1]) {
-      const params = (fnMatch[2] ?? "")
-        .split(",")
-        .map((p) => p.trim().split(":")[0]?.split("=")[0]?.trim() ?? "")
-        .filter((p) => p.length > 0);
-      return { fnName: fnMatch[1], params, isClassMethod: false };
+      const typedParams = parseParamList(fnMatch[2] ?? "", false);
+      return {
+        fnName: fnMatch[1],
+        params: typedParams.map((p) => p.name),
+        typedParams,
+        isClassMethod: false,
+      };
     }
     return null;
   }
 
   const fnMatch = /function\s+([a-zA-Z_$][\w$]*)\s*\(([^)]*)\)/.exec(rawCode);
   if (fnMatch?.[1]) {
-    const params = (fnMatch[2] ?? "")
-      .split(",")
-      .map((p) => p.trim().split("=")[0]?.trim() ?? "")
-      .filter((p) => p.length > 0);
-    return { fnName: fnMatch[1], params, isClassMethod: false };
+    const typedParams = parseParamList(fnMatch[2] ?? "", false);
+    return {
+      fnName: fnMatch[1],
+      params: typedParams.map((p) => p.name),
+      typedParams,
+      isClassMethod: false,
+    };
+  }
+  const classJsMatch = /class\s+Solution[\s\S]*?\b([a-zA-Z_$][\w$]*)\s*\(([^)]*)\)\s*\{/.exec(
+    rawCode
+  );
+  if (classJsMatch?.[1] && classJsMatch[1] !== "constructor") {
+    const typedParams = parseParamList(classJsMatch[2] ?? "", false);
+    return {
+      fnName: classJsMatch[1],
+      params: typedParams.map((p) => p.name),
+      typedParams,
+      isClassMethod: true,
+    };
   }
   const arrowMatch = /(?:const|let|var)\s+([a-zA-Z_$][\w$]*)\s*=\s*(?:\(([^)]*)\)|([a-zA-Z_$][\w$]*))\s*=>/.exec(
     rawCode
   );
   if (arrowMatch?.[1]) {
-    const rawParams = arrowMatch[2] ?? arrowMatch[3] ?? "";
-    const params = rawParams
-      .split(",")
-      .map((p) => p.trim().split("=")[0]?.trim() ?? "")
-      .filter((p) => p.length > 0);
-    return { fnName: arrowMatch[1], params, isClassMethod: false };
+    const typedParams = parseParamList(arrowMatch[2] ?? arrowMatch[3] ?? "", false);
+    return {
+      fnName: arrowMatch[1],
+      params: typedParams.map((p) => p.name),
+      typedParams,
+      isClassMethod: false,
+    };
   }
   return null;
 }
 
-function buildSampleArguments(rawCode: string, params: string[]): unknown[] {
+function buildSampleArguments(
+  rawCode: string,
+  typedParams: Array<{ name: string; typeHint: string }>
+): unknown[] {
   const lower = rawCode.toLowerCase();
   const isSearch = lower.includes("binary") || (lower.includes("mid") && lower.includes("target"));
   const isTwoSum = lower.includes("twosum") || lower.includes("two_sum");
   const isSort = lower.includes("sort") || lower.includes("swap");
   const isPalindrome = lower.includes("palindrome");
+  const isFreqDeletion =
+    lower.includes("deletion") ||
+    lower.includes("defaultdict") ||
+    lower.includes("counter") ||
+    lower.includes("nsmallest");
 
-  return params.map((param) => {
-    const p = param.toLowerCase();
-    if (p === "n" || p === "k" || p === "size" || p === "rows" || p === "cols") {
+  return typedParams.map(({ name, typeHint }) => {
+    const p = name.toLowerCase();
+    if (typeHint.includes("list[list") || p === "grid" || p === "matrix" || p === "board" || p === "dp" || p === "mat") {
+      return [
+        [1, 3, 1],
+        [1, 5, 1],
+        [4, 2, 1],
+      ];
+    }
+    if (typeHint === "list[str]" || p === "words" || p === "strs" || p === "tokens") {
+      return ["abc", "bca", "cab"];
+    }
+    if (typeHint.startsWith("list") || p === "nums" || p === "arr" || p === "array" || p === "a" || p === "list") {
+      if (isSearch) return [1, 3, 5, 7, 9, 11];
+      if (isTwoSum) return [2, 7, 11, 15];
+      if (isSort) return [5, 2, 8, 1, 4];
+      return [3, 1, 4, 2, 5];
+    }
+    if (typeHint === "str" || p === "s" || p === "str" || p === "text" || p === "word" || p === "pattern") {
+      if (isPalindrome) return "racecar";
+      if (isFreqDeletion) return "aabbcccd";
+      return "abcb";
+    }
+    if (p === "n" || p === "k" || p === "size" || p === "rows" || p === "cols" || typeHint === "int") {
       if (lower.includes("fib")) return 5;
       if (lower.includes("fact")) return 4;
-      if (p === "k") return 3;
+      if (p === "k") return isFreqDeletion ? 2 : 3;
+      if (p === "target" || p === "x" || p === "val" || p === "key") {
+        if (isTwoSum) return 9;
+        if (isSearch) return 7;
+        return 5;
+      }
       return 4;
     }
     if (p === "m") return 3;
@@ -132,23 +201,7 @@ function buildSampleArguments(rawCode: string, params: string[]): unknown[] {
       if (isSearch) return 7;
       return 5;
     }
-    if (p === "s" || p === "str" || p === "text" || p === "word") {
-      return isPalindrome ? "racecar" : "abcb";
-    }
-    if (p === "grid" || p === "matrix" || p === "board" || p === "dp" || p === "mat") {
-      return [
-        [1, 3, 1],
-        [1, 5, 1],
-        [4, 2, 1],
-      ];
-    }
-    if (p === "nums" || p === "arr" || p === "array" || p === "a" || p === "list") {
-      if (isSearch) return [1, 3, 5, 7, 9, 11];
-      if (isTwoSum) return [2, 7, 11, 15];
-      if (isSort) return [5, 2, 8, 1, 4];
-      return [3, 1, 4, 2, 5];
-    }
-    if (params.length === 1) {
+    if (typedParams.length === 1) {
       return [3, 1, 4, 2, 5];
     }
     return 4;
@@ -233,7 +286,7 @@ export async function executeJavaScriptTrace(
   const varNames = extractJsVarNames(rawCode);
   const instrumented = instrumentJsLines(rawCode, varNames);
   const entry = parseEntrypointMeta(rawCode, "javascript");
-  const argsJson = entry ? JSON.stringify(buildSampleArguments(rawCode, entry.params)) : "[]";
+  const argsJson = entry ? JSON.stringify(buildSampleArguments(rawCode, entry.typedParams)) : "[]";
 
   const frames: RawExecutionFrame[] = [];
   const logs: string[] = [];
@@ -299,7 +352,9 @@ export async function executeJavaScriptTrace(
   };
 
   const invocation = entry
-    ? `\nif (typeof ${entry.fnName} === "function") { const __ret = ${entry.fnName}(...${argsJson}); if (__ret !== undefined) console.log(typeof __ret === "object" ? JSON.stringify(__ret) : String(__ret)); }`
+    ? entry.isClassMethod
+      ? `\nif (typeof Solution === "function") { const __sol = new Solution(); if (typeof __sol["${entry.fnName}"] === "function") { const __ret = __sol["${entry.fnName}"](...${argsJson}); if (__ret !== undefined) console.log(typeof __ret === "object" ? JSON.stringify(__ret) : String(__ret)); } }`
+      : `\nif (typeof ${entry.fnName} === "function") { const __ret = ${entry.fnName}(...${argsJson}); if (__ret !== undefined) console.log(typeof __ret === "object" ? JSON.stringify(__ret) : String(__ret)); }`
     : "";
 
   try {
@@ -316,6 +371,15 @@ export async function executeJavaScriptTrace(
 
 const PYTHON_HARNESS = `
 import sys, json, io
+from collections import defaultdict, Counter, deque, OrderedDict
+from heapq import heappush, heappop, heapify, nsmallest, nlargest
+from bisect import bisect_left, bisect_right, insort
+from itertools import accumulate, permutations, combinations, product
+from functools import lru_cache, cache, reduce
+import math
+from math import inf, nan, gcd, lcm, sqrt, ceil, floor, log2, comb, perm, factorial
+from string import ascii_lowercase, ascii_uppercase
+from typing import List, Dict, Set, Tuple, Optional, Any
 
 payload = json.loads(sys.stdin.read())
 user_code = payload["code"]
@@ -326,6 +390,17 @@ MAX_STEPS = ${MAX_CAPTURE_STEPS}
 frames = []
 call_stack = []
 stdout_buf = io.StringIO()
+
+ALLOWED_STDLIB_IMPORTS = {
+    "collections", "heapq", "bisect", "itertools",
+    "functools", "math", "string", "typing", "re",
+}
+
+def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
+    root_mod = str(name).split(".")[0]
+    if root_mod in ALLOWED_STDLIB_IMPORTS:
+        return __import__(name, globals, locals, fromlist, level)
+    raise ImportError(f"Import of '{name}' is not permitted")
 
 def serialize_val(v, depth=0):
     if depth > 3:
@@ -339,7 +414,9 @@ def serialize_val(v, depth=0):
             return None
         return v
     if isinstance(v, str):
-        return v[:32]
+        return v[:40]
+    if isinstance(v, deque):
+        v = list(v)
     if isinstance(v, (list, tuple)):
         out = []
         for item in v[:20]:
@@ -347,6 +424,20 @@ def serialize_val(v, depth=0):
             if sv is not None or item is None:
                 out.append(sv)
         return out
+    if isinstance(v, dict):
+        d_out = {}
+        for dk, dv in list(v.items())[:12]:
+            sv = serialize_val(dv, depth + 1)
+            if sv != "__SKIP__":
+                d_out[str(dk)[:24]] = sv
+        return d_out
+    if isinstance(v, set):
+        s_out = []
+        for item in list(v)[:15]:
+            sv = serialize_val(item, depth + 1)
+            if sv != "__SKIP__":
+                s_out.append(sv)
+        return s_out
     return "__SKIP__"
 
 def snapshot_locals(f_locals):
@@ -366,20 +457,23 @@ def tracer(frame, event, arg):
         raise RuntimeError("Execution step limit exceeded")
     if event == "call":
         fn = frame.f_code.co_name
-        if fn != "<module>":
+        if fn not in ("<module>", "Solution"):
             call_stack.append(fn)
     elif event == "line":
+        fn = frame.f_code.co_name
+        if fn == "Solution":
+            return tracer
         cur_out = [ln[:120] for ln in stdout_buf.getvalue().splitlines()[-5:]]
         frames.append({
             "line": frame.f_lineno,
-            "fn": frame.f_code.co_name,
+            "fn": fn,
             "locals": snapshot_locals(frame.f_locals),
             "stack": [f"{name}()" for name in call_stack[-10:]],
             "output": cur_out,
         })
     elif event == "return":
         fn = frame.f_code.co_name
-        if fn != "<module>" and call_stack:
+        if fn not in ("<module>", "Solution") and call_stack:
             call_stack.pop()
     return tracer
 
@@ -390,37 +484,63 @@ safe_builtins = {
     "enumerate": enumerate, "zip": zip, "any": any, "all": all,
     "reversed": reversed, "round": round, "pow": pow, "divmod": divmod,
     "ord": ord, "chr": chr, "isinstance": isinstance, "type": type,
+    "map": map, "filter": filter, "next": next, "iter": iter,
+    "__build_class__": __build_class__, "__name__": "__main__", "__import__": safe_import,
     "print": lambda *a, **kw: print(*a, file=stdout_buf, **kw),
     "ValueError": ValueError, "TypeError": TypeError, "IndexError": IndexError,
-    "KeyError": KeyError, "RuntimeError": RuntimeError,
+    "KeyError": KeyError, "RuntimeError": RuntimeError, "StopIteration": StopIteration,
 }
 
-ns = {"__builtins__": safe_builtins}
+ns = {
+    "__builtins__": safe_builtins,
+    "__name__": "__main__",
+    "defaultdict": defaultdict, "Counter": Counter, "deque": deque, "OrderedDict": OrderedDict,
+    "heappush": heappush, "heappop": heappop, "heapify": heapify,
+    "nsmallest": nsmallest, "nlargest": nlargest,
+    "bisect_left": bisect_left, "bisect_right": bisect_right, "insort": insort,
+    "accumulate": accumulate, "permutations": permutations, "combinations": combinations, "product": product,
+    "lru_cache": lru_cache, "cache": cache, "reduce": reduce,
+    "math": math, "inf": inf, "nan": nan, "gcd": gcd, "lcm": lcm,
+    "sqrt": sqrt, "ceil": ceil, "floor": floor, "log2": log2,
+    "comb": comb, "perm": perm, "factorial": factorial,
+    "ascii_lowercase": ascii_lowercase, "ascii_uppercase": ascii_uppercase,
+    "List": List, "Dict": Dict, "Set": Set, "Tuple": Tuple, "Optional": Optional, "Any": Any,
+}
+
+invoked_entry = False
+execution_failed = False
 try:
     compiled = compile(user_code, "<user_code>", "exec")
     sys.settrace(tracer)
     exec(compiled, ns, ns)
-    has_fn_call = any(f.get("fn") != "<module>" for f in frames)
-    if not has_fn_call and entry:
-        frames = [f for f in frames if f.get("fn") != "<module>"]
-        fn_name = entry["fnName"]
+    entry_name = entry["fnName"] if entry else None
+    has_entry_call = bool(entry_name) and any(f.get("fn") == entry_name for f in frames)
+    if not has_entry_call and entry:
+        frames = []
+        call_stack = []
+        invoked_entry = True
         if entry.get("isClassMethod") and "Solution" in ns:
             inst = ns["Solution"]()
-            ret = getattr(inst, fn_name)(*args)
+            ret = getattr(inst, entry_name)(*args)
             if ret is not None:
                 print(ret, file=stdout_buf)
-        elif fn_name in ns and callable(ns[fn_name]):
-            ret = ns[fn_name](*args)
+        elif entry_name in ns and callable(ns[entry_name]):
+            ret = ns[entry_name](*args)
             if ret is not None:
                 print(ret, file=stdout_buf)
     sys.settrace(None)
 except Exception:
     sys.settrace(None)
+    execution_failed = True
+    if invoked_entry:
+        frames = []
 
-if frames:
+if frames and not (execution_failed and len(frames) <= 1):
     final_out = [ln[:120] for ln in stdout_buf.getvalue().splitlines()[-5:]]
     if final_out:
         frames[-1]["output"] = final_out
+else:
+    frames = []
 
 print(json.dumps(frames))
 `;
@@ -470,11 +590,11 @@ async function runPythonBinary(bin: string, stdinJson: string): Promise<RawExecu
 }
 
 export async function executePythonTrace(rawCode: string): Promise<RawExecutionFrame[] | null> {
-  if (/\b(?:import\s+os|import\s+sys|import\s+subprocess|open\s*\(|__import__)\b/.test(rawCode)) {
+  if (/\b(?:import\s+os\b|from\s+os\b|import\s+sys\b|from\s+sys\b|import\s+subprocess\b|from\s+subprocess\b|import\s+socket\b|import\s+shutil\b|import\s+pathlib\b|open\s*\(|__import__\s*\(|eval\s*\(|exec\s*\()/.test(rawCode)) {
     return null;
   }
   const entry = parseEntrypointMeta(rawCode, "python");
-  const args = entry ? buildSampleArguments(rawCode, entry.params) : [];
+  const args = entry ? buildSampleArguments(rawCode, entry.typedParams) : [];
   const stdinJson = JSON.stringify({ code: rawCode, entry, args });
 
   const bins = process.platform === "win32" ? ["python", "python3"] : ["python3", "python"];
@@ -549,6 +669,41 @@ function pickPrimaryArray(frames: RawExecutionFrame[]): string | null {
   return best;
 }
 
+function isPlainDict(val: unknown): val is Record<string, unknown> {
+  return Boolean(val) && typeof val === "object" && !Array.isArray(val);
+}
+
+function getDictOrSetSizeKeys(frames: RawExecutionFrame[]): string[] {
+  const sizes = new Map<string, Set<number>>();
+  for (const f of frames) {
+    for (const [k, v] of Object.entries(f.locals)) {
+      if (isPlainDict(v)) {
+        if (!sizes.has(k)) sizes.set(k, new Set());
+        sizes.get(k)!.add(Object.keys(v).length);
+      }
+    }
+  }
+  return Array.from(sizes.entries())
+    .sort((a, b) => b[1].size - a[1].size)
+    .map(([k]) => k)
+    .slice(0, 2);
+}
+
+function formatLocalValueForText(val: unknown): string | null {
+  if (val === null || val === undefined) return null;
+  if (typeof val === "number" && Number.isFinite(val)) return String(val);
+  if (typeof val === "string") return `"${val.slice(0, 24)}"`;
+  if (Array.isArray(val)) {
+    const preview = val.slice(0, 6).map((x) => (typeof x === "string" ? `"${x}"` : String(x)));
+    return `[${preview.join(",")}${val.length > 6 ? ",…" : ""}]`;
+  }
+  if (isPlainDict(val)) {
+    const entries = Object.entries(val).slice(0, 5);
+    return `{${entries.map(([k, v]) => `${k}:${v}`).join(", ")}${Object.keys(val).length > 5 ? ",…" : ""}}`;
+  }
+  return null;
+}
+
 function pickWatchVars(frames: RawExecutionFrame[]): WatchVar[] {
   const seen = new Map<string, Set<number | null>>();
   for (const f of frames) {
@@ -559,17 +714,28 @@ function pickWatchVars(frames: RawExecutionFrame[]): WatchVar[] {
       }
     }
   }
-  const sorted = Array.from(seen.entries())
-    .sort((a, b) => b[1].size - a[1].size)
-    .slice(0, 5);
 
-  if (sorted.length === 0) {
+  const dictKeys = getDictOrSetSizeKeys(frames);
+  const numericSorted = Array.from(seen.entries())
+    .sort((a, b) => b[1].size - a[1].size)
+    .map(([name]) => name);
+
+  const combined = [
+    ...numericSorted,
+    ...dictKeys.map((dk) => `${dk}_size`.slice(0, 30)),
+  ].slice(0, 5);
+
+  if (combined.length === 0) {
     return [{ name: "step", sublabel: "executed", color: "sky", role: "custom" }];
   }
 
-  return sorted.map(([name], idx) => ({
+  return combined.map((name, idx) => ({
     name: name.slice(0, 30),
-    sublabel: name === "res" || name === "ans" ? "result" : "var",
+    sublabel: name.endsWith("_size")
+      ? "entries"
+      : name === "res" || name === "ans"
+      ? "result"
+      : "var",
     color: WATCH_COLORS[idx % WATCH_COLORS.length]!,
     role:
       name === "res" || name === "ans" || name === "count"
@@ -703,7 +869,8 @@ export async function traceCodeExecution(
     code.filter((c) => c.html.trim().length > 0).map((c) => c.line)
   );
   const filteredFrames = rawFrames.filter((f) => validLineSet.has(f.line));
-  if (filteredFrames.length === 0) {
+  const looksNonTrivial = /\b(?:def\s+|function\s+|for\s+|while\s+|class\s+)/.test(rawCode);
+  if (filteredFrames.length === 0 || (filteredFrames.length <= 1 && looksNonTrivial)) {
     return null;
   }
 
@@ -727,7 +894,16 @@ export async function traceCodeExecution(
     const vars: Record<string, number | null> = {};
     const varDeltas: Record<string, string> = {};
     for (const w of watchVars) {
-      const raw = w.name === "step" ? idx + 1 : frame.locals[w.name];
+      let raw: unknown;
+      if (w.name === "step") {
+        raw = idx + 1;
+      } else if (w.name.endsWith("_size") && w.sublabel === "entries") {
+        const dictName = w.name.slice(0, -"_size".length);
+        const dictVal = frame.locals[dictName];
+        raw = isPlainDict(dictVal) ? Object.keys(dictVal).length : null;
+      } else {
+        raw = frame.locals[w.name];
+      }
       const val = typeof raw === "number" && Number.isFinite(raw) ? raw : null;
       vars[w.name] = val;
       if (idx > 0 && val !== null && prevVars[w.name] !== val) {
@@ -782,12 +958,18 @@ export async function traceCodeExecution(
         : null;
 
     const isLast = idx === frames.length - 1;
-    const summaryParts = Object.entries(vars)
-      .filter(([, v]) => v !== null)
-      .slice(0, 3)
-      .map(([k, v]) => `<code>${k} = ${v}</code>`);
+    const richLocals = Object.entries(frame.locals)
+      .filter(([k]) => !k.startsWith("_") && k !== arrayKey && k !== gridKey)
+      .map(([k, v]) => {
+        const formatted = formatLocalValueForText(v);
+        return formatted !== null ? `<code>${escapeHtml(k)} = ${escapeHtml(formatted)}</code>` : null;
+      })
+      .filter((item): item is string => item !== null)
+      .slice(0, 4);
     const summaryText =
-      summaryParts.length > 0 ? ` State: ${summaryParts.join(", ")}.` : "";
+      richLocals.length > 0
+        ? ` State: ${richLocals.join(", ")}.`
+        : "";
 
     return {
       line: frame.line,

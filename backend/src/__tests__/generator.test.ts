@@ -1011,6 +1011,38 @@ describe("GET /api/generator/status", () => {
     expect(pyRes.config.meta.verification?.source).toBe("execution");
     expect(validateTraceInvariants(pyRes.config).valid).toBe(true);
     expect(pyRes.config.steps?.at(-1)?.vars.pos).toBe(5);
+
+    const leetcodePy = `class Solution:
+    def minDeletion(self, s: str, k: int) -> int:
+        ctr = defaultdict(int)
+        for ch in s: ctr[ch]+= 1
+        return sum(nsmallest(len(ctr) - k, ctr.values()))`;
+    const lcRes = await generateVisualizerConfig(
+      { code: leetcodePy, language: "python" },
+      { env: {} }
+    );
+    expect(lcRes.mode).toBe("execution");
+    expect(lcRes.config.steps?.length).toBeGreaterThanOrEqual(10);
+    expect(lcRes.config.watchVars.some((w) => w.name === "ctr_size")).toBe(true);
+    expect(lcRes.config.steps?.at(-1)?.output).toEqual(["3"]);
+    expect(validateTraceInvariants(lcRes.config).valid).toBe(true);
+
+    const jsClassCode = `class Solution {
+  countPairs(nums) {
+    let ans = 0;
+    for (let i = 0; i < nums.length; i++) {
+      ans += 1;
+    }
+    return ans;
+  }
+}`;
+    const jsClassRes = await generateVisualizerConfig(
+      { code: jsClassCode, language: "javascript" },
+      { env: {} }
+    );
+    expect(jsClassRes.mode).toBe("execution");
+    expect(jsClassRes.config.steps?.length).toBeGreaterThanOrEqual(5);
+    expect(jsClassRes.config.steps?.at(-1)?.vars.ans).toBe(5);
   });
 
   it("repairs invalid LLM traces with TRACE_REPAIR_PROMPT and rejects unrepairable traces with 422", async () => {
