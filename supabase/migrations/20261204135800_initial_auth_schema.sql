@@ -4,7 +4,7 @@
 -- ---------------------------------------------------------------------------
 -- 1. Non-exposed internal schema for privileged helper/trigger functions
 -- ---------------------------------------------------------------------------
-create schema if not exi sts private;
+create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 
 create or replace function private.set_updated_at()
@@ -23,7 +23,7 @@ revoke all on function private.set_updated_at() from public, anon, authenticated
 
 -- ---------------------------------------------------------------------------
 -- 2. public.profiles (1:1 application profile referencing auth.users)
--- ----------------  -----------------------------------------------------------
+-- ---------------------------------------------------------------------------
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text,
