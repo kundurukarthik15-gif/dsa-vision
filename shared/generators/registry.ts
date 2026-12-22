@@ -8,7 +8,7 @@ import { bubbleSortGenerator } from './bubbleSort.js';
 import { binarySearchGenerator } from './binarySearch.js';
 import { bstInsertionGenerator } from './bstInsertion.js';
 import { graphBfsGenerator } from './graphBfs.js';
-import linkedListTraversal from './fixtures/linked-list-traversal.json' with { type: 'json' };
+import { linkedListTraversalFixture } from './fixtures/linkedListTraversalFixture.js';
 
 // ---------------------------------------------------------------------------
 // Registry Interface
@@ -48,7 +48,7 @@ export const traceRegistry: Record<string, TraceEntry> = {
     id: 'linked-list-traversal',
     label: 'Linked List Traversal',
     group: 'dsa',
-    load: () => validateTrace(linkedListTraversal),
+    load: () => validateTrace(linkedListTraversalFixture),
   },
   'bst-insertion': {
     id: 'bst-insertion',
