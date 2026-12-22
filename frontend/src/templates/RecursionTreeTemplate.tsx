@@ -1,3 +1,4 @@
+import type { MutableRefObject } from 'react';
 import type {
   RecursionTreeNode,
   RecursionTreeState,
@@ -6,6 +7,7 @@ import type {
 import { TemplateShell } from './TemplateShell';
 import type {
   VisualizerDisplayOptions,
+  VisualizerPlaybackController,
   VisualizerStepEvent,
 } from './displayOptions';
 
@@ -15,6 +17,7 @@ interface RecursionTreeTemplateProps {
   embedded?: boolean;
   displayOptions?: Partial<VisualizerDisplayOptions>;
   onStepChange?: (event: VisualizerStepEvent) => void;
+  controlRef?: MutableRefObject<VisualizerPlaybackController | null>;
 }
 
 interface PlacedRecNode {
@@ -118,6 +121,7 @@ export function RecursionTreeTemplate({
   embedded = true,
   displayOptions,
   onStepChange,
+  controlRef,
 }: RecursionTreeTemplateProps) {
   return (
     <TemplateShell
@@ -126,6 +130,7 @@ export function RecursionTreeTemplate({
       embedded={embedded}
       displayOptions={displayOptions}
       onStepChange={onStepChange}
+      controlRef={controlRef}
       renderStage={({ currentStep }) => {
         const tree = currentStep.recursionTree ?? null;
         const stack = currentStep.stack ?? [];
@@ -152,10 +157,10 @@ export function RecursionTreeTemplate({
               </div>
 
               {tree && layout && layout.placed.length > 0 ? (
-                <div className="w-full overflow-x-auto bg-slate-950/70 border border-slate-800/80 rounded-xl p-3 flex justify-center">
+                <div className="w-full overflow-x-auto bg-slate-950/70 border border-slate-800/80 rounded-xl p-2.5 sm:p-3">
                   <svg
                     viewBox={`0 0 ${layout.width} ${layout.height}`}
-                    className="w-full max-w-[700px] h-auto"
+                    className="w-full min-w-[280px] max-w-[700px] h-auto mx-auto block"
                     role="img"
                     aria-label="Recursion tree visualization"
                   >

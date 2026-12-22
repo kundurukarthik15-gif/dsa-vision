@@ -149,8 +149,8 @@ export default function ShareView({ id }: ShareViewProps) {
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 12,
-          padding: '12px 24px',
+          gap: 10,
+          padding: 'calc(10px + env(safe-area-inset-top, 0px)) clamp(14px, 3vw, 24px) 12px',
           backgroundColor: 'rgba(18, 21, 23, 0.88)',
           backdropFilter: 'blur(12px)',
           borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
@@ -232,7 +232,13 @@ export default function ShareView({ id }: ShareViewProps) {
         </div>
       </header>
 
-      <main style={{ maxWidth: 1240, margin: '0 auto', padding: '22px 24px 48px' }}>
+      <main
+        style={{
+          maxWidth: 1240,
+          margin: '0 auto',
+          padding: 'clamp(14px, 3vw, 22px) clamp(12px, 3vw, 24px) calc(40px + env(safe-area-inset-bottom, 0px))',
+        }}
+      >
         <VisualizerHost config={record.config} />
       </main>
     </div>

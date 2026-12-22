@@ -1,7 +1,9 @@
+import type { MutableRefObject } from 'react';
 import type { GridHighlight, VisualizerConfig } from '../lib/types/visualizer';
 import { TemplateShell } from './TemplateShell';
 import type {
   VisualizerDisplayOptions,
+  VisualizerPlaybackController,
   VisualizerStepEvent,
 } from './displayOptions';
 
@@ -11,6 +13,7 @@ interface DPTableTemplateProps {
   embedded?: boolean;
   displayOptions?: Partial<VisualizerDisplayOptions>;
   onStepChange?: (event: VisualizerStepEvent) => void;
+  controlRef?: MutableRefObject<VisualizerPlaybackController | null>;
 }
 
 const DP_CELL_STYLE: Record<GridHighlight, string> = {
@@ -35,6 +38,7 @@ export function DPTableTemplate({
   embedded = true,
   displayOptions,
   onStepChange,
+  controlRef,
 }: DPTableTemplateProps) {
   return (
     <TemplateShell
@@ -43,6 +47,7 @@ export function DPTableTemplate({
       embedded={embedded}
       displayOptions={displayOptions}
       onStepChange={onStepChange}
+      controlRef={controlRef}
       renderStage={({ currentStep }) => {
         const grid = currentStep.grid ?? null;
 
@@ -76,17 +81,17 @@ export function DPTableTemplate({
             </div>
 
             {grid ? (
-              <div className="w-full overflow-x-auto bg-[#0A0C0D] border border-white/10 rounded-xl p-3 sm:p-4 flex justify-center">
-                <table className="border-separate border-spacing-1 font-mono text-xs">
+              <div className="w-full overflow-x-auto bg-[#0A0C0D] border border-white/10 rounded-xl p-2.5 sm:p-4">
+                <table className="mx-auto border-separate border-spacing-1 font-mono text-xs">
                   <thead>
                     <tr>
-                      <th className="px-2 py-1 text-[10px] text-slate-500 text-right font-normal">
+                      <th className="px-1.5 sm:px-2 py-1 text-[10px] text-slate-500 text-right font-normal">
                         {grid.rowHeaders ? 'State' : ''}
                       </th>
                       {Array.from({ length: grid.cols }, (_, c) => (
                         <th
                           key={`colh-${c}`}
-                          className="px-2 py-1 text-[11px] font-semibold text-slate-400 text-center min-w-[3rem]"
+                          className="px-1.5 sm:px-2 py-1 text-[11px] font-semibold text-slate-400 text-center min-w-[2.45rem] sm:min-w-[3rem]"
                         >
                           {grid.colHeaders?.[c] ?? `c${c}`}
                         </th>
@@ -96,7 +101,7 @@ export function DPTableTemplate({
                   <tbody>
                     {Array.from({ length: grid.rows }, (_, r) => (
                       <tr key={`dpr-${r}`}>
-                        <th className="px-2 py-1 text-[11px] font-semibold text-slate-400 text-right whitespace-nowrap">
+                        <th className="px-1.5 sm:px-2 py-1 text-[11px] font-semibold text-slate-400 text-right whitespace-nowrap">
                           {grid.rowHeaders?.[r] ?? `r${r}`}
                         </th>
                         {Array.from({ length: grid.cols }, (_, c) => {
@@ -109,7 +114,7 @@ export function DPTableTemplate({
                             <td
                               key={`dp-${r}-${c}`}
                               data-dp-cell={`${r},${c}`}
-                              className={`min-w-[3rem] h-10 px-2 rounded-lg border text-center font-bold transition-all duration-150 ${cls}`}
+                              className={`min-w-[2.45rem] sm:min-w-[3rem] h-9 sm:h-10 px-1.5 sm:px-2 rounded-lg border text-center font-bold transition-all duration-150 ${cls}`}
                             >
                               {cell !== null ? cell : '—'}
                             </td>

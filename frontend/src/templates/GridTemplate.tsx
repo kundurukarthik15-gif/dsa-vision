@@ -1,6 +1,8 @@
+import type { MutableRefObject } from 'react';
 import type { GridHighlight, GridState, VisualizerConfig } from '../lib/types/visualizer';
 import type {
   VisualizerDisplayOptions,
+  VisualizerPlaybackController,
   VisualizerStepEvent,
 } from './displayOptions';
 import { TemplateShell } from './TemplateShell';
@@ -11,6 +13,7 @@ interface GridTemplateProps {
   embedded?: boolean;
   displayOptions?: Partial<VisualizerDisplayOptions>;
   onStepChange?: (event: VisualizerStepEvent) => void;
+  controlRef?: MutableRefObject<VisualizerPlaybackController | null>;
 }
 
 const HIGHLIGHT_CLASSES: Record<GridHighlight, string> = {
@@ -46,12 +49,12 @@ function detectChessboard(config: VisualizerConfig, grid: GridState): boolean {
 
 function getCellSizeClass(maxDim: number, isChessboard: boolean): string {
   if (isChessboard) {
-    if (maxDim <= 4) return 'w-14 h-14 sm:w-16 sm:h-16 text-2xl sm:text-3xl';
-    if (maxDim <= 8) return 'w-10 h-10 sm:w-12 sm:h-12 text-lg sm:text-xl';
+    if (maxDim <= 4) return 'w-12 h-12 min-[380px]:w-14 min-[380px]:h-14 sm:w-16 sm:h-16 text-xl min-[380px]:text-2xl sm:text-3xl';
+    if (maxDim <= 8) return 'w-9 h-9 sm:w-12 sm:h-12 text-base sm:text-xl';
     return 'w-8 h-8 text-sm';
   }
-  if (maxDim <= 5) return 'min-w-[3.25rem] h-12 px-2 text-sm';
-  if (maxDim <= 8) return 'min-w-[2.5rem] h-10 px-1.5 text-xs';
+  if (maxDim <= 5) return 'min-w-[2.75rem] sm:min-w-[3.25rem] h-10 sm:h-12 px-1.5 sm:px-2 text-xs sm:text-sm';
+  if (maxDim <= 8) return 'min-w-[2.25rem] sm:min-w-[2.5rem] h-9 sm:h-10 px-1 sm:px-1.5 text-xs';
   return 'min-w-[2rem] h-8 px-1 text-[11px]';
 }
 
@@ -61,6 +64,7 @@ export function GridTemplate({
   embedded = true,
   displayOptions,
   onStepChange,
+  controlRef,
 }: GridTemplateProps) {
   return (
     <TemplateShell
@@ -69,6 +73,7 @@ export function GridTemplate({
       embedded={embedded}
       displayOptions={displayOptions}
       onStepChange={onStepChange}
+      controlRef={controlRef}
       renderStage={({ currentStep }) => {
         const grid = currentStep.grid ?? null;
         const stack = currentStep.stack ?? [];
@@ -129,8 +134,8 @@ export function GridTemplate({
                   </div>
                 </div>
 
-                <div className="w-full overflow-x-auto bg-slate-950/70 border border-slate-800/80 rounded-xl p-3 sm:p-4 flex justify-center">
-                  <div className="inline-flex flex-col gap-1">
+                <div className="w-full overflow-x-auto bg-slate-950/70 border border-slate-800/80 rounded-xl p-2.5 sm:p-4">
+                  <div className="w-max mx-auto flex flex-col gap-1">
                     <div className="flex items-center gap-1 pl-6">
                       {Array.from({ length: grid.cols }, (_, c) => (
                         <div

@@ -1,3 +1,4 @@
+import type { MutableRefObject } from 'react';
 import type {
   HighlightKind,
   LinkedListNode,
@@ -7,6 +8,7 @@ import { POINTER_BADGE_CLASS } from './templateStyles';
 import { TemplateShell } from './TemplateShell';
 import type {
   VisualizerDisplayOptions,
+  VisualizerPlaybackController,
   VisualizerStepEvent,
 } from './displayOptions';
 
@@ -16,6 +18,7 @@ interface LinkedListTemplateProps {
   embedded?: boolean;
   displayOptions?: Partial<VisualizerDisplayOptions>;
   onStepChange?: (event: VisualizerStepEvent) => void;
+  controlRef?: MutableRefObject<VisualizerPlaybackController | null>;
 }
 
 const NODE_STYLE: Record<HighlightKind, string> = {
@@ -73,6 +76,7 @@ export function LinkedListTemplate({
   embedded = true,
   displayOptions,
   onStepChange,
+  controlRef,
 }: LinkedListTemplateProps) {
   return (
     <TemplateShell
@@ -81,6 +85,7 @@ export function LinkedListTemplate({
       embedded={embedded}
       displayOptions={displayOptions}
       onStepChange={onStepChange}
+      controlRef={controlRef}
       renderStage={({ currentStep }) => {
         const ll = currentStep.linkedList ?? null;
         const { ordered, hasCycle } = ll
@@ -130,7 +135,8 @@ export function LinkedListTemplate({
             </div>
 
             {ll && ordered.length > 0 ? (
-              <div className="w-full overflow-x-auto bg-slate-950/60 border border-slate-800/80 rounded-xl p-5 flex flex-wrap items-center justify-center gap-3">
+              <div className="w-full overflow-x-auto bg-slate-950/60 border border-slate-800/80 rounded-xl">
+                <div className="w-max min-w-full mx-auto p-4 sm:p-5 flex flex-nowrap sm:flex-wrap items-center justify-center gap-2.5 sm:gap-3">
                 {ordered.map((node) => {
                   const ptrs = ptrsByNode.get(node.id) ?? [];
                   const hl = node.hl ?? 'default';
@@ -182,6 +188,7 @@ export function LinkedListTemplate({
                     </div>
                   );
                 })}
+                </div>
               </div>
             ) : (
               <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-5 text-xs text-slate-400">

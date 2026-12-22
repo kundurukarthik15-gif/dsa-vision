@@ -1,3 +1,4 @@
+import type { MutableRefObject } from 'react';
 import type {
   HighlightKind,
   TreeNodeState,
@@ -7,6 +8,7 @@ import type {
 import { TemplateShell } from './TemplateShell';
 import type {
   VisualizerDisplayOptions,
+  VisualizerPlaybackController,
   VisualizerStepEvent,
 } from './displayOptions';
 
@@ -16,6 +18,7 @@ interface TreeTemplateProps {
   embedded?: boolean;
   displayOptions?: Partial<VisualizerDisplayOptions>;
   onStepChange?: (event: VisualizerStepEvent) => void;
+  controlRef?: MutableRefObject<VisualizerPlaybackController | null>;
 }
 
 interface PositionedTreeNode {
@@ -130,6 +133,7 @@ export function TreeTemplate({
   embedded = true,
   displayOptions,
   onStepChange,
+  controlRef,
 }: TreeTemplateProps) {
   return (
     <TemplateShell
@@ -138,6 +142,7 @@ export function TreeTemplate({
       embedded={embedded}
       displayOptions={displayOptions}
       onStepChange={onStepChange}
+      controlRef={controlRef}
       renderStage={({ currentStep }) => {
         const treeState = currentStep.treeState ?? null;
         const layout = treeState ? computeTreeLayout(treeState) : null;
@@ -165,10 +170,10 @@ export function TreeTemplate({
             </div>
 
             {treeState && layout && layout.positioned.length > 0 ? (
-              <div className="w-full overflow-x-auto bg-[#0A0C0D] border border-white/10 rounded-xl p-3 flex justify-center">
+              <div className="w-full overflow-x-auto bg-[#0A0C0D] border border-white/10 rounded-xl p-2.5 sm:p-3">
                 <svg
                   viewBox={`0 0 ${layout.width} ${layout.height}`}
-                  className="w-full max-w-[640px] h-auto"
+                  className="w-full min-w-[280px] max-w-[640px] h-auto mx-auto block"
                   role="img"
                   aria-label="Binary tree visualization"
                 >

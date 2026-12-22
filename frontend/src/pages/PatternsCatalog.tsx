@@ -110,7 +110,7 @@ export default function PatternsCatalog({ onOpenTopic }: PatternsCatalogProps) {
       <div
         className="editorial-card"
         style={{
-          padding: 24,
+          padding: 'clamp(14px, 3vw, 24px)',
           display: 'flex',
           flexDirection: 'column',
           gap: 16,
@@ -138,7 +138,10 @@ export default function PatternsCatalog({ onOpenTopic }: PatternsCatalogProps) {
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div
+            className="practice-filter-controls"
+            style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+          >
             <select
               aria-label="Filter patterns by difficulty"
               value={selectedDifficulty}
@@ -171,13 +174,17 @@ export default function PatternsCatalog({ onOpenTopic }: PatternsCatalogProps) {
                 backgroundColor: '#0A0C0D',
                 color: '#F3F5F7',
                 fontSize: '13px',
-                minWidth: 220,
+                minWidth: 0,
+                flex: '1 1 200px',
               }}
             />
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <div
+          className="practice-chip-strip"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}
+        >
           <button
             type="button"
             onClick={() => setSelectedPart('all')}
@@ -218,7 +225,7 @@ export default function PatternsCatalog({ onOpenTopic }: PatternsCatalogProps) {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(265px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))',
           gap: 14,
         }}
       >

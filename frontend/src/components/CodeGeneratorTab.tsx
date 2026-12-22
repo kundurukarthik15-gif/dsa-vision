@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   analyzeCodeSnippet,
   fetchGeneratorStatus,
@@ -11,7 +11,11 @@ import {
   type SupportedCodeLanguage,
 } from '../api';
 import {
+  saveLocalRun,
   saveLocalVisualizer,
+  type LocalExecutionRunRecord,
+  type LocalProjectRecord,
+  type LocalVisualizerRecord,
 } from '../utils/localWorkspace';
 import { parseConfig, type VisualizerConfig } from '../lib/types/visualizer';
 import {
@@ -19,13 +23,22 @@ import {
   type VisualizerDensity,
   type VisualizerDisplayOptions,
   type VisualizerLayoutMode,
+  type VisualizerPlaybackController,
   type VisualizerStepEvent,
 } from '../templates/displayOptions';
 import { VisualizerHost } from '../templates/VisualizerHost';
 import { downloadStandaloneHtml } from '../utils/exportStandaloneHtml';
+import { useIsMobile, useKeyboardViewport } from '../hooks/useViewport';
 import { AnalysisPanel } from './ide/AnalysisPanel';
 import { CodeEditorPane } from './ide/CodeEditorPane';
 import { CoDeveloperChat } from './ide/CoDeveloperChat';
+import { MobilePlaybackBar } from './mobile/MobilePlaybackBar';
+import { MobileStageOptionsSheet } from './mobile/MobileStageOptionsSheet';
+import { MobileStudioBar, type MobileStudioMode } from './mobile/MobileStudioBar';
+import {
+  MobileWorkspaceSheet,
+  type MobileSampleOption,
+} from './mobile/MobileWorkspaceSheet';
 
 type SampleId =
   | 'kadane'
@@ -38,6 +51,18 @@ type SampleId =
   | 'dp-table'
   | 'recursion-tree';
 type MaxStepsLimit = 20 | 50 | 'all';
+
+const MOBILE_SAMPLE_OPTIONS: ReadonlyArray<MobileSampleOption> = [
+  { id: 'kadane', label: "Kadane's Max Subarray" },
+  { id: 'bubble-sort', label: 'Bubble Sort' },
+  { id: 'binary-search', label: 'Binary Search' },
+  { id: 'two-sum', label: 'Two Sum (Two Pointers)' },
+  { id: 'linked-list', label: 'Reverse Linked List' },
+  { id: 'tree', label: 'BST Insert' },
+  { id: 'graph', label: 'Graph BFS' },
+  { id: 'dp-table', label: '0/1 Knapsack DP' },
+  { id: 'recursion-tree', label: 'Fibonacci Recursion Tree' },
+];
 
 function buildPreviewConfig(
   config: VisualizerConfig,
@@ -286,18 +311,6 @@ const SAMPLES: Record<SampleId, Record<CodeLanguage, string>> = {
   },
 };
 
-const SAMPLE_BUTTONS: { id: SampleId; label: string }[] = [
-  { id: 'kadane', label: 'Kadane' },
-  { id: 'bubble-sort', label: 'Bubble Sort' },
-  { id: 'binary-search', label: 'Binary Search' },
-  { id: 'two-sum', label: 'Two Sum' },
-  { id: 'linked-list', label: 'Linked List' },
-  { id: 'tree', label: 'Tree' },
-  { id: 'graph', label: 'Graph' },
-  { id: 'dp-table', label: 'DP Table' },
-  { id: 'recursion-tree', label: 'Recursion Tree' },
-];
-
 export interface StudioPresetPayload {
   key: number;
   slug?: string;
@@ -315,6 +328,8 @@ export interface CodeGeneratorTabProps {
 export default function CodeGeneratorTab({
   initialPreset = null,
 }: CodeGeneratorTabProps = {}) {
+  const isMobile = useIsMobile();
+  const { keyboardOpen, keyboardInset } = useKeyboardViewport();
 
   const [language, setLanguage] = useState<SupportedCodeLanguage>('python');
   const [activeSample, setActiveSample] = useState<SampleId>('kadane');
@@ -345,6 +360,20 @@ export default function CodeGeneratorTab({
   );
   const [workspaceStatus, setWorkspaceStatus] = useState<string | null>(null);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState<boolean>(true);
+  const [mobileMode, setMobileMode] = useState<MobileStudioMode>('visual');
+  const [mobileOptionsOpen, setMobileOptionsOpen] = useState<boolean>(false);
+  const playbackControllerRef = useRef<VisualizerPlaybackController | null>(null);
+  const [mobilePlayback, setMobilePlayback] = useState<{
+    stepIndex: number;
+    totalSteps: number;
+    isPlaying: boolean;
+    speedMs: number;
+  }>({
+    stepIndex: 0,
+    totalSteps: 1,
+    isPlaying: false,
+    speedMs: DEFAULT_VISUALIZER_DISPLAY_OPTIONS.defaultSpeedMs,
+  });
 
   const previewConfig = useMemo(
     () => (generatedConfig ? buildPreviewConfig(generatedConfig, maxStepsLimit) : null),
@@ -413,6 +442,7 @@ export default function CodeGeneratorTab({
           validated.meta.requestedInstructions ?? (initialPreset.instructions || null)
         );
         setRenderCount((prev) => prev + 1);
+        setMobileMode('visual');
       })
       .catch((err) => {
         if (!cancelled) {
@@ -431,11 +461,12 @@ export default function CodeGeneratorTab({
   }, [initialPreset]);
 
   const handleLoadSample = (sampleId: SampleId = activeSample) => {
+    setActiveSample(sampleId);
     setError(null);
     setSavedRecord(null);
+    setWorkspaceStatus(null);
     setAnalysis(null);
     setAnalysisError(null);
-    setActiveSample(sampleId);
     const sampleLang: CodeLanguage = language === 'javascript' ? 'javascript' : 'python';
     if (language !== 'python' && language !== 'javascript') {
       setLanguage('python');
@@ -443,10 +474,51 @@ export default function CodeGeneratorTab({
     setCode(SAMPLES[sampleId][sampleLang]);
   };
 
+  const handleLoadSampleAndRun = async (sampleId: SampleId = activeSample) => {
+    setActiveSample(sampleId);
+    const sampleLang: CodeLanguage = language === 'javascript' ? 'javascript' : 'python';
+    if (language !== 'python' && language !== 'javascript') {
+      setLanguage('python');
+    }
+    const sampleCode = SAMPLES[sampleId][sampleLang];
+    setCode(sampleCode);
+    setError(null);
+    setSavedRecord(null);
+    setAnalysis(null);
+    setAnalysisError(null);
+    setLoading(true);
+    try {
+      const cfg = await generateVisualizerFromCode({
+        code: sampleCode,
+        language: sampleLang,
+      });
+      const validated = parseConfig(cfg);
+      setGeneratedConfig(validated);
+      setRenderCount((prev) => prev + 1);
+      setMobileMode('visual');
+      saveLocalRun({
+        title: validated.meta.title,
+        algorithm: validated.meta.algorithm,
+        template: validated.meta.template,
+        language: sampleLang,
+        sourceCode: sampleCode,
+        verificationSource: validated.meta.verification?.source ?? null,
+        config: validated,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to generate sample visualizer.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleLanguageChange = (nextLang: SupportedCodeLanguage) => {
     setLanguage(nextLang);
     setError(null);
     setSavedRecord(null);
+    setWorkspaceStatus(null);
     setAnalysis(null);
     setAnalysisError(null);
     if (nextLang === 'python' || nextLang === 'javascript') {
@@ -485,11 +557,20 @@ export default function CodeGeneratorTab({
       explanation: enrichedExp,
       vars: ev.step.vars,
     });
+    setMobilePlayback((prev) => ({
+      stepIndex: ev.stepIndex,
+      totalSteps: ev.totalSteps,
+      isPlaying: ev.isPlaying ?? prev.isPlaying,
+      speedMs: ev.playbackSpeed ?? prev.speedMs,
+    }));
   }, []);
 
   const handleJumpToLine = useCallback((line: number) => {
     setEditorFocusLine((prev) => ({ line, seq: (prev?.seq ?? 0) + 1 }));
-  }, []);
+    if (isMobile) {
+      setMobileMode('code');
+    }
+  }, [isMobile]);
 
   const handleAnalyzeCode = async () => {
     if (code.trim() === '') {
@@ -544,6 +625,18 @@ export default function CodeGeneratorTab({
         validated.meta.requestedInstructions ?? (trimmedInstructions || null)
       );
       setRenderCount((prev) => prev + 1);
+      setMobileMode('visual');
+      saveLocalRun({
+        title: validated.meta.title,
+        algorithm: validated.meta.algorithm,
+        template: validated.meta.template,
+        language,
+        sourceCode: code,
+        instructions: trimmedInstructions || null,
+        verificationSource: validated.meta.verification?.source ?? null,
+        config: validated,
+        analysis,
+      });
     } catch (err) {
       setError(
         err instanceof Error
@@ -557,7 +650,17 @@ export default function CodeGeneratorTab({
 
   const handleDownloadHtml = () => {
     if (!generatedConfig) return;
-    downloadStandaloneHtml(generatedConfig);
+    setError(null);
+    try {
+      const filename = downloadStandaloneHtml(generatedConfig);
+      setWorkspaceStatus(`Downloaded ${filename}.`);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to export standalone HTML.'
+      );
+    }
   };
 
   const handleSaveToLibrary = () => {
@@ -584,6 +687,556 @@ export default function CodeGeneratorTab({
       setSaving(false);
     }
   };
+
+  const handleLoadLocalProject = (project: LocalProjectRecord) => {
+    setLanguage(project.language);
+    setCode(project.sourceCode);
+    setInstructions(project.instructions ?? '');
+    setAnalysis(project.analysis);
+    if (project.config) {
+      setGeneratedConfig(parseConfig(project.config));
+      setRenderCount((prev) => prev + 1);
+      setMobileMode('visual');
+    } else {
+      setMobileMode('code');
+    }
+    setSavedRecord(null);
+    setError(null);
+    setWorkspaceStatus(`Loaded snapshot "${project.name}".`);
+  };
+
+  const handleLoadLocalRun = (run: LocalExecutionRunRecord) => {
+    setLanguage(run.language);
+    setCode(run.sourceCode);
+    setInstructions(run.instructions ?? '');
+    setAnalysis(run.analysis);
+    setGeneratedConfig(parseConfig(run.config));
+    setRenderCount((prev) => prev + 1);
+    setSavedRecord(null);
+    setError(null);
+    setMobileMode('visual');
+    setWorkspaceStatus(`Restored run "${run.title}".`);
+  };
+
+  const handleLoadLocalVisualizer = (viz: LocalVisualizerRecord) => {
+    setLanguage(viz.language);
+    setCode(viz.sourceCode);
+    setGeneratedConfig(parseConfig(viz.config));
+    setRenderCount((prev) => prev + 1);
+    setSavedRecord({ id: viz.id, title: viz.title });
+    setError(null);
+    setMobileMode('visual');
+    setWorkspaceStatus(`Opened "${viz.title}" from library.`);
+  };
+
+  if (isMobile) {
+    return (
+      <div
+        aria-label="Mobile Studio"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 12,
+          minWidth: 0,
+          paddingBottom:
+            mobileMode === 'visual' && previewConfig
+              ? 'calc(126px + env(safe-area-inset-bottom, 0px))'
+              : 16,
+        }}
+      >
+        <MobileStudioBar
+          mode={mobileMode}
+          onModeChange={(nextMode) => setMobileMode(nextMode)}
+          hasConfig={Boolean(previewConfig)}
+          hasAnalysisOrChatError={Boolean(analysisError)}
+          onOpenOptions={() => setMobileOptionsOpen(true)}
+        />
+
+        {error && (
+          <div
+            role="alert"
+            style={{
+              padding: '10px 12px',
+              borderRadius: 10,
+              backgroundColor: 'rgba(127, 29, 29, 0.35)',
+              border: '1px solid #991b1b',
+              color: '#fecaca',
+              fontSize: '13px',
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        {workspaceStatus && (
+          <div
+            role="status"
+            style={{
+              fontSize: '12px',
+              color: '#7dd3fc',
+              fontWeight: 500,
+              padding: '4px 2px',
+            }}
+          >
+            {workspaceStatus}
+          </div>
+        )}
+
+        {mobileMode === 'visual' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+            {loading && !previewConfig && (
+              <div
+                className="editorial-card"
+                style={{ padding: 20, textAlign: 'center', color: '#9BA3AE', fontSize: '14px' }}
+              >
+                Generating visualizer trace...
+              </div>
+            )}
+
+            {previewConfig ? (
+              <>
+                <VisualizerHost
+                  key={`mob-${renderCount}-${maxStepsLimit}`}
+                  config={previewConfig}
+                  displayOptions={{ ...displayOptions, hideInlinePlayback: true }}
+                  onStepChange={handleStepChange}
+                  controlRef={playbackControllerRef}
+                  embedded
+                />
+                <MobilePlaybackBar
+                  stepIndex={mobilePlayback.stepIndex}
+                  totalSteps={mobilePlayback.totalSteps}
+                  isPlaying={mobilePlayback.isPlaying}
+                  speedMs={mobilePlayback.speedMs}
+                  onPrev={() => playbackControllerRef.current?.prev()}
+                  onTogglePlay={() => playbackControllerRef.current?.togglePlay()}
+                  onNext={() => playbackControllerRef.current?.next()}
+                  onJumpTo={(idx) => playbackControllerRef.current?.jumpTo(idx)}
+                  onSpeedChange={(ms) => {
+                    playbackControllerRef.current?.setSpeed(ms);
+                    setDisplayOptions((prev) => ({ ...prev, defaultSpeedMs: ms }));
+                  }}
+                  onOpenOptions={() => setMobileOptionsOpen(true)}
+                />
+              </>
+            ) : (
+              !loading && (
+                <div
+                  className="editorial-card"
+                  style={{
+                    padding: '22px 16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 12,
+                    textAlign: 'center',
+                  }}
+                >
+                  <h2
+                    className="font-serif-editorial"
+                    style={{ margin: 0, fontSize: '22px', fontWeight: 500, color: '#F3F5F7' }}
+                  >
+                    Interactive Visualizer Stage
+                  </h2>
+                  <p style={{ margin: 0, fontSize: '13px', color: '#9BA3AE', lineHeight: 1.55 }}>
+                    Run the current code or pick an algorithm from Workspace to inspect
+                    execution step by step.
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => void handleGenerate()}
+                      className="editorial-pill-btn"
+                      style={{
+                        minHeight: 44,
+                        width: '100%',
+                        backgroundColor: '#5B82FF',
+                        border: '1px solid #5B82FF',
+                        color: '#080A0F',
+                        fontSize: '14px',
+                      }}
+                    >
+                      Generate Current Code
+                    </button>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                      <button
+                        type="button"
+                        onClick={() => setMobileMode('code')}
+                        className="editorial-pill-btn"
+                        style={{
+                          minHeight: 44,
+                          backgroundColor: '#171B1E',
+                          border: '1px solid rgba(255, 255, 255, 0.12)',
+                          color: '#F3F5F7',
+                          fontSize: '13px',
+                        }}
+                      >
+                        Open Code Editor
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMobileMode('workspace')}
+                        className="editorial-pill-btn"
+                        style={{
+                          minHeight: 44,
+                          backgroundColor: '#171B1E',
+                          border: '1px solid rgba(255, 255, 255, 0.12)',
+                          color: '#F3F5F7',
+                          fontSize: '13px',
+                        }}
+                      >
+                        Pick Sample
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )
+            )}
+          </div>
+        )}
+
+        {mobileMode === 'code' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+            <div
+              className="editorial-card"
+              style={{
+                padding: 12,
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <label
+                  htmlFor="mobile-language-select"
+                  style={{ fontSize: '12px', fontWeight: 600, color: '#cbd5e1' }}
+                >
+                  Language
+                </label>
+                <select
+                  id="mobile-language-select"
+                  value={language}
+                  onChange={(e) =>
+                    handleLanguageChange(e.target.value as SupportedCodeLanguage)
+                  }
+                  style={{
+                    minHeight: 38,
+                    padding: '4px 10px',
+                    fontSize: '13px',
+                    borderRadius: 8,
+                    border: '1px solid #334155',
+                    backgroundColor: '#020617',
+                    color: '#f8fafc',
+                  }}
+                >
+                  <option value="python">Python</option>
+                  <option value="javascript">JavaScript</option>
+                  <option value="java">Java</option>
+                  <option value="c">C</option>
+                  <option value="cpp">C++</option>
+                </select>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setMobileMode('workspace')}
+                style={{
+                  minHeight: 38,
+                  padding: '4px 12px',
+                  borderRadius: 9999,
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  backgroundColor: '#171B1E',
+                  color: '#F3F5F7',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Samples & Library
+              </button>
+            </div>
+
+            <CodeEditorPane
+              value={code}
+              onChange={(nextVal) => {
+                setCode(nextVal);
+                setError(null);
+                setSavedRecord(null);
+                setWorkspaceStatus(null);
+              }}
+              language={language}
+              activeLine={syncedStep?.line ?? null}
+              focusLine={editorFocusLine}
+              confirmedErrors={analysis?.confirmedErrors ?? []}
+              isMobile
+              onClear={() => {
+                setCode('');
+                setError(null);
+                setSavedRecord(null);
+                setWorkspaceStatus(null);
+              }}
+              onQuickGenerate={() => void handleGenerate()}
+            />
+
+            <div className="editorial-card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <label
+                  htmlFor="mobile-instructions-input"
+                  style={{ fontSize: '12px', fontWeight: 600, color: '#cbd5e1' }}
+                >
+                  How do you want the visualizer?
+                </label>
+                <span style={{ fontSize: '11px', color: '#64748b' }}>
+                  {instructions.length}/300
+                </span>
+              </div>
+              <textarea
+                id="mobile-instructions-input"
+                value={instructions}
+                onChange={(e) => {
+                  setInstructions(e.target.value.slice(0, 300));
+                  setError(null);
+                  setSavedRecord(null);
+                  setWorkspaceStatus(null);
+                }}
+                rows={2}
+                maxLength={300}
+                placeholder="e.g., Show as bars, highlight swaps, keep explanations short"
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  border: '1px solid #334155',
+                  backgroundColor: '#020617',
+                  color: '#f8fafc',
+                  fontSize: '13px',
+                }}
+              />
+            </div>
+
+            <div
+              role="region"
+              aria-label="Mobile Studio Sticky Actions"
+              style={{
+                position: 'sticky',
+                bottom: keyboardOpen
+                  ? Math.max(8, keyboardInset)
+                  : 'calc(72px + env(safe-area-inset-bottom, 0px))',
+                zIndex: 35,
+                backgroundColor: 'rgba(18, 21, 23, 0.96)',
+                backdropFilter: 'blur(12px)',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                borderRadius: 14,
+                padding: 10,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                boxShadow: '0 10px 30px rgba(0, 0, 0, 0.55)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => void handleGenerate()}
+                disabled={loading}
+                style={{
+                  minHeight: 44,
+                  width: '100%',
+                  borderRadius: 10,
+                  border: '1px solid #4338ca',
+                  backgroundColor: loading ? '#6366f1' : '#5B82FF',
+                  color: '#080A0F',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  cursor: loading ? 'wait' : 'pointer',
+                }}
+              >
+                {loading ? 'Generating...' : 'Generate Visualizer'}
+              </button>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: generatedConfig ? '1fr 1fr 1fr' : '1fr 1fr',
+                  gap: 6,
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleAnalyzeCode();
+                    setMobileMode('ai');
+                  }}
+                  disabled={analyzing || loading}
+                  style={{
+                    minHeight: 42,
+                    borderRadius: 8,
+                    border: '1px solid #0284c7',
+                    backgroundColor: 'rgba(14, 165, 233, 0.16)',
+                    color: '#7dd3fc',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {analyzing ? 'Analyzing...' : 'Analyze'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadHtml}
+                  disabled={!generatedConfig || loading}
+                  style={{
+                    minHeight: 42,
+                    borderRadius: 8,
+                    border: !generatedConfig || loading ? '1px solid #1e293b' : '1px solid #047857',
+                    backgroundColor:
+                      !generatedConfig || loading ? '#020617' : 'rgba(6, 78, 59, 0.35)',
+                    color: !generatedConfig || loading ? '#475569' : '#6ee7b7',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: !generatedConfig || loading ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  Download HTML
+                </button>
+                {generatedConfig && (
+                  <button
+                    type="button"
+                    onClick={handleSaveToLibrary}
+                    disabled={saving || loading}
+                    style={{
+                      minHeight: 42,
+                      borderRadius: 8,
+                      border: '1px solid #0284c7',
+                      backgroundColor: 'rgba(14, 165, 233, 0.18)',
+                      color: '#7dd3fc',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {savedRecord ? 'Saved' : 'Save'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {mobileMode === 'ai' && (
+          <div
+            className="editorial-card"
+            style={{
+              padding: 14,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              minHeight: '55vh',
+            }}
+          >
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <button
+                type="button"
+                aria-pressed={rightTab === 'analysis'}
+                onClick={() => setRightTab('analysis')}
+                style={{
+                  minHeight: 42,
+                  borderRadius: 10,
+                  border: rightTab === 'analysis' ? '1px solid #0284c7' : '1px solid #334155',
+                  backgroundColor:
+                    rightTab === 'analysis' ? 'rgba(14, 165, 233, 0.18)' : '#0f172a',
+                  color: rightTab === 'analysis' ? '#7dd3fc' : '#94a3b8',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Analysis
+              </button>
+              <button
+                type="button"
+                aria-pressed={rightTab === 'chat'}
+                onClick={() => setRightTab('chat')}
+                style={{
+                  minHeight: 42,
+                  borderRadius: 10,
+                  border: rightTab === 'chat' ? '1px solid #5B82FF' : '1px solid #334155',
+                  backgroundColor:
+                    rightTab === 'chat' ? 'rgba(91, 130, 255, 0.22)' : '#0f172a',
+                  color: rightTab === 'chat' ? '#c7d2fe' : '#94a3b8',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                AI Chat
+              </button>
+            </div>
+
+            {rightTab === 'analysis' ? (
+              <AnalysisPanel
+                analysis={analysis}
+                loading={analyzing}
+                error={analysisError}
+                onJumpToLine={handleJumpToLine}
+                onRunAnalyze={() => void handleAnalyzeCode()}
+              />
+            ) : (
+              <CoDeveloperChat
+                code={code}
+                language={language}
+                analysis={analysis}
+                currentStep={syncedStep}
+                onJumpToLine={handleJumpToLine}
+              />
+            )}
+          </div>
+        )}
+
+        {mobileMode === 'workspace' && (
+          <div className="editorial-card" style={{ padding: 14 }}>
+            <MobileWorkspaceSheet
+              currentTitle={generatedConfig?.meta.title ?? SAMPLES[activeSample].python.split('\n')[0] ?? 'Algorithm'}
+              currentLanguage={language}
+              currentCode={code}
+              currentInstructions={instructions}
+              currentAnalysis={analysis}
+              currentConfig={generatedConfig}
+              samples={MOBILE_SAMPLE_OPTIONS}
+              onSelectSample={(id) => {
+                void handleLoadSampleAndRun(id as SampleId);
+              }}
+              onNewBlank={() => {
+                setCode('');
+                setInstructions('');
+                setGeneratedConfig(null);
+                setSavedRecord(null);
+                setError(null);
+                setAnalysis(null);
+                setWorkspaceStatus('Started blank editor.');
+                setMobileMode('code');
+              }}
+              onLoadProject={handleLoadLocalProject}
+              onLoadRun={handleLoadLocalRun}
+              onLoadVisualizer={handleLoadLocalVisualizer}
+              onStatus={(msg) => setWorkspaceStatus(msg)}
+              onCloseToCode={() => setMobileMode('code')}
+            />
+          </div>
+        )}
+
+        <MobileStageOptionsSheet
+          open={mobileOptionsOpen}
+          onClose={() => setMobileOptionsOpen(false)}
+          displayOptions={displayOptions}
+          onChangeOptions={setDisplayOptions}
+          maxStepsLimit={maxStepsLimit}
+          onChangeMaxSteps={setMaxStepsLimit}
+        />
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
@@ -679,34 +1332,6 @@ export default function CodeGeneratorTab({
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: '12px', fontWeight: 600, color: '#94a3b8' }}>
-            Quick samples:
-          </span>
-          {SAMPLE_BUTTONS.map((sample) => (
-            <button
-              key={sample.id}
-              type="button"
-              disabled={loading}
-              onClick={() => handleLoadSample(sample.id)}
-              style={{
-                padding: '4px 10px',
-                fontSize: '12px',
-                fontWeight: 600,
-                borderRadius: 6,
-                border:
-                  activeSample === sample.id ? '1px solid #6366f1' : '1px solid #334155',
-                backgroundColor:
-                  activeSample === sample.id ? 'rgba(79, 70, 229, 0.25)' : '#1e293b',
-                color: activeSample === sample.id ? '#c7d2fe' : '#cbd5e1',
-                cursor: 'pointer',
-              }}
-            >
-              {sample.label}
-            </button>
-          ))}
-        </div>
-
         <div
           className="studio-ide-grid"
           style={{
@@ -721,9 +1346,9 @@ export default function CodeGeneratorTab({
               value={code}
               onChange={(nextVal) => {
                 setCode(nextVal);
-                if (savedRecord) {
-                  setSavedRecord(null);
-                }
+                setError(null);
+                setSavedRecord(null);
+                setWorkspaceStatus(null);
               }}
               language={language}
               activeLine={syncedStep?.line ?? null}
@@ -755,9 +1380,9 @@ export default function CodeGeneratorTab({
                 value={instructions}
                 onChange={(e) => {
                   setInstructions(e.target.value.slice(0, 300));
-                  if (savedRecord) {
-                    setSavedRecord(null);
-                  }
+                  setError(null);
+                  setSavedRecord(null);
+                  setWorkspaceStatus(null);
                 }}
                 rows={2}
                 maxLength={300}

@@ -1,11 +1,12 @@
 import './tailwind-scoped.css';
-import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
+import { useState, useRef, useEffect, useCallback, type MutableRefObject, type ReactNode } from 'react';
 import type { VisualizerConfig, Step, WatchVar } from '../lib/types/visualizer';
 import { CodePanel } from './CodePanel';
 import { EditorialStageBar } from './EditorialStageBar';
 import {
   resolveVisualizerDisplayOptions,
   type VisualizerDisplayOptions,
+  type VisualizerPlaybackController,
   type VisualizerStepEvent,
 } from './displayOptions';
 import {
@@ -26,6 +27,7 @@ interface TemplateShellProps {
   embedded?: boolean;
   displayOptions?: Partial<VisualizerDisplayOptions>;
   onStepChange?: (event: VisualizerStepEvent) => void;
+  controlRef?: MutableRefObject<VisualizerPlaybackController | null>;
   renderStage: (args: {
     nums: number[];
     steps: Step[];
@@ -40,6 +42,7 @@ export function TemplateShell({
   embedded = true,
   displayOptions,
   onStepChange,
+  controlRef,
   renderStage,
 }: TemplateShellProps) {
   const opts = resolveVisualizerDisplayOptions(displayOptions);
@@ -61,9 +64,15 @@ export function TemplateShell({
 
   useEffect(() => {
     if (currentStep) {
-      onStepChange?.({ stepIndex: safeIdx, totalSteps: steps.length, step: currentStep });
+      onStepChange?.({
+        stepIndex: safeIdx,
+        totalSteps: steps.length,
+        step: currentStep,
+        isPlaying,
+        playbackSpeed,
+      });
     }
-  }, [currentStep, safeIdx, steps.length, onStepChange]);
+  }, [currentStep, safeIdx, steps.length, isPlaying, playbackSpeed, onStepChange]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -116,6 +125,21 @@ export function TemplateShell({
   );
 
   useEffect(() => {
+    if (!controlRef) return;
+    controlRef.current = {
+      prev: stepBackward,
+      next: stepForward,
+      togglePlay,
+      reset,
+      jumpTo,
+      setSpeed: setPlaybackSpeed,
+    };
+    return () => {
+      controlRef.current = null;
+    };
+  }, [controlRef, stepBackward, stepForward, togglePlay, reset, jumpTo]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (
         (typeof HTMLInputElement !== 'undefined' && e.target instanceof HTMLInputElement) ||
@@ -157,17 +181,17 @@ export function TemplateShell({
 
   const outerGridPad =
     opts.density === 'compact'
-      ? 'p-3 gap-3'
+      ? 'p-2.5 sm:p-3 gap-2.5 sm:gap-3'
       : opts.density === 'comfortable'
-      ? 'p-5 sm:p-7 gap-6'
-      : 'p-4 sm:p-5 gap-5';
+      ? 'p-4 sm:p-7 gap-4 sm:gap-6'
+      : 'p-3 sm:p-5 gap-3.5 sm:gap-5';
 
   const colGap =
     opts.density === 'compact'
       ? 'gap-2.5'
       : opts.density === 'comfortable'
-      ? 'gap-5'
-      : 'gap-4';
+      ? 'gap-4 sm:gap-5'
+      : 'gap-3 sm:gap-4';
 
   const playbackCard = (
     <div className="bg-[#121517] border border-white/10 rounded-2xl p-4 shadow-xl flex flex-col gap-3.5 min-w-0">
@@ -336,7 +360,7 @@ export function TemplateShell({
               totalSteps={steps.length}
             />
 
-            {playbackCard}
+            {!opts.hideInlinePlayback && playbackCard}
           </section>
         )}
 
@@ -346,22 +370,24 @@ export function TemplateShell({
               showCodeColumn ? 'lg:col-span-7' : 'lg:col-span-12'
             } min-w-0 w-full flex flex-col ${colGap}`}
           >
-            {!showCodeColumn && !opts.editorialCompact && playbackCard}
+            {!showCodeColumn && !opts.editorialCompact && !opts.hideInlinePlayback && playbackCard}
 
             {opts.showExecutionState &&
               renderStage({ nums, steps, currentStep, currentStepIndex: safeIdx })}
 
-            <EditorialStageBar
-              step={currentStep}
-              stepIndex={safeIdx}
-              totalSteps={steps.length}
-              isPlaying={isPlaying}
-              playbackSpeed={playbackSpeed}
-              onPrev={stepBackward}
-              onTogglePlay={togglePlay}
-              onNext={stepForward}
-              onSpeedChange={setPlaybackSpeed}
-            />
+            {!opts.hideInlinePlayback && (
+              <EditorialStageBar
+                step={currentStep}
+                stepIndex={safeIdx}
+                totalSteps={steps.length}
+                isPlaying={isPlaying}
+                playbackSpeed={playbackSpeed}
+                onPrev={stepBackward}
+                onTogglePlay={togglePlay}
+                onNext={stepForward}
+                onSpeedChange={setPlaybackSpeed}
+              />
+            )}
 
             {opts.showExplanation && !opts.editorialCompact && (
               <div className="bg-[#121517] border border-white/10 rounded-2xl p-4 shadow-lg min-w-0 overflow-hidden">
@@ -395,12 +421,12 @@ export function TemplateShell({
 
             {opts.showVariableCards && !opts.editorialCompact && (
               <div
-                className={`grid gap-3 min-w-0 ${
+                className={`grid gap-2.5 sm:gap-3 min-w-0 ${
                   config.watchVars.length >= 4
-                    ? 'grid-cols-2'
+                    ? 'grid-cols-1 min-[360px]:grid-cols-2'
                     : config.watchVars.length === 3
                     ? 'grid-cols-1 sm:grid-cols-3'
-                    : 'grid-cols-2'
+                    : 'grid-cols-1 min-[360px]:grid-cols-2'
                 }`}
               >
                 {config.watchVars.map((w) => (

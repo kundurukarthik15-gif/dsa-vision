@@ -7,6 +7,7 @@ import { kadaneConfig } from '../../data/kadaneConfig.js';
 import {
   buildStandaloneFilename,
   createStandaloneHtml,
+  downloadStandaloneHtml,
 } from '../../utils/exportStandaloneHtml.js';
 
 interface MockDomNode {
@@ -540,6 +541,7 @@ describe('CodeGeneratorTab', () => {
     const editorEl = findNodeById(mockRoot, 'generator-code-input');
     expect(editorEl).toBeDefined();
     expect(text).toContain('Visualizer Studio');
+    expect(text).not.toContain('Quick samples:');
     expect(text).not.toContain('Workspace Files');
     expect(text).not.toContain('Recent Runs');
     expect(text).not.toContain('Hide Sidebar');
@@ -551,5 +553,155 @@ describe('CodeGeneratorTab', () => {
     await act(async () => {
       root.unmount();
     });
+  });
+
+  it('downloads standalone HTML directly from generated config without login or saving', async () => {
+    vi.useFakeTimers();
+    const originalUrl = globalThis.URL;
+    const originalDoc = (globalThis as unknown as {
+      document: {
+        body?: MockDomNode;
+        documentElement: MockDomNode;
+        createElement: (tag: string) => MockDomNode;
+      };
+    }).document;
+    const originalBody = originalDoc.body;
+
+    const createdAnchors: Array<MockDomNode & {
+      href?: string;
+      download?: string;
+      rel?: string;
+      style?: Record<string, string>;
+      clicked?: boolean;
+      removed?: boolean;
+      click?: () => void;
+      remove?: () => void;
+    }> = [];
+    const capturedBlobs: Blob[] = [];
+    const createObjectURL = vi.fn((blob: Blob) => {
+      capturedBlobs.push(blob);
+      return 'blob:dsa-vision/test-123';
+    });
+    const revokeObjectURL = vi.fn();
+
+    const bodyMock: MockDomNode & {
+      childNodes: MockDomNode[];
+      appendChild: (node: MockDomNode) => MockDomNode;
+      removeChild: (node: MockDomNode) => MockDomNode;
+    } = {
+      tagName: 'BODY',
+      childNodes: [],
+      appendChild(node: MockDomNode) {
+        this.childNodes.push(node);
+        return node;
+      },
+      removeChild(node: MockDomNode) {
+        const idx = this.childNodes.indexOf(node);
+        if (idx !== -1) this.childNodes.splice(idx, 1);
+        return node;
+      },
+    };
+    originalDoc.body = bodyMock;
+
+    const prevCreate = originalDoc.createElement;
+    originalDoc.createElement = (tag: string) => {
+      const node = prevCreate(tag) as MockDomNode & {
+        href?: string;
+        download?: string;
+        rel?: string;
+        style?: Record<string, string>;
+        clicked?: boolean;
+        removed?: boolean;
+        click?: () => void;
+        remove?: () => void;
+      };
+      if (tag.toLowerCase() === 'a') {
+        node.style = node.style ?? {};
+        node.click = () => {
+          node.clicked = true;
+        };
+        node.remove = () => {
+          node.removed = true;
+          bodyMock.removeChild(node);
+        };
+        createdAnchors.push(node);
+      }
+      return node;
+    };
+
+    const MockUrl = class extends originalUrl {
+      static override createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
+      static override revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+    };
+    globalThis.URL = MockUrl as unknown as typeof URL;
+
+    try {
+      globalThis.fetch = vi.fn(async (input: string | URL | Request) => {
+        if (String(input).includes('/api/generator/status')) {
+          return new Response(JSON.stringify({ llmEnabled: false, provider: null }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ config: kadaneConfig }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }) as typeof globalThis.fetch;
+
+      // Direct utility test
+      const directFilename = downloadStandaloneHtml(kadaneConfig);
+      expect(directFilename).toBe('visualizer-kadane-s-algorithm.html');
+      expect(createdAnchors.length).toBe(1);
+      expect(createdAnchors[0]?.download).toBe('visualizer-kadane-s-algorithm.html');
+      expect(createdAnchors[0]?.href).toBe('blob:dsa-vision/test-123');
+      expect(createdAnchors[0]?.clicked).toBe(true);
+      expect(createdAnchors[0]?.removed).toBe(true);
+
+      // End-to-end UI button test without login or savedRecord
+      const container = document.createElement('div');
+      const root = createRoot(container);
+
+      await act(async () => {
+        root.render(React.createElement(CodeGeneratorTab));
+      });
+
+      const mockRoot = container as unknown as MockDomNode;
+      const generateBtn = findButtonsByText(mockRoot, 'Generate Visualizer')[0];
+      await act(async () => {
+        invokeReactClick(generateBtn!);
+      });
+
+      const downloadBtn = findButtonsByText(mockRoot, 'Download Standalone HTML')[0];
+      expect(downloadBtn).toBeDefined();
+      expect(getReactProps(downloadBtn!).disabled).toBe(false);
+
+      await act(async () => {
+        invokeReactClick(downloadBtn!);
+      });
+
+      expect(createdAnchors.length).toBe(2);
+      expect(createdAnchors[1]?.download).toBe('visualizer-kadane-s-algorithm.html');
+      expect(createdAnchors[1]?.clicked).toBe(true);
+      expect(createdAnchors[1]?.removed).toBe(true);
+      expect(capturedBlobs[1]?.type).toBe('text/html;charset=utf-8');
+      const htmlText = await capturedBlobs[1]!.text();
+      expect(htmlText).toContain('<!DOCTYPE html>');
+      expect(htmlText).toContain("Kadane's Algorithm Visualizer");
+      expect(extractText(mockRoot)).toContain('Downloaded visualizer-kadane-s-algorithm.html.');
+
+      vi.advanceTimersByTime(1000);
+      expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:dsa-vision/test-123');
+
+      await act(async () => {
+        root.unmount();
+      });
+    } finally {
+      vi.useRealTimers();
+      globalThis.URL = originalUrl;
+      originalDoc.body = originalBody;
+      originalDoc.createElement = prevCreate;
+    }
   });
 });

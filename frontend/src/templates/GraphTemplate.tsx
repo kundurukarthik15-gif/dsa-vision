@@ -1,3 +1,4 @@
+import type { MutableRefObject } from 'react';
 import type {
   GraphNodeState,
   HighlightKind,
@@ -6,6 +7,7 @@ import type {
 import { TemplateShell } from './TemplateShell';
 import type {
   VisualizerDisplayOptions,
+  VisualizerPlaybackController,
   VisualizerStepEvent,
 } from './displayOptions';
 
@@ -15,6 +17,7 @@ interface GraphTemplateProps {
   embedded?: boolean;
   displayOptions?: Partial<VisualizerDisplayOptions>;
   onStepChange?: (event: VisualizerStepEvent) => void;
+  controlRef?: MutableRefObject<VisualizerPlaybackController | null>;
 }
 
 const NODE_PALETTE: Record<
@@ -71,6 +74,7 @@ export function GraphTemplate({
   embedded = true,
   displayOptions,
   onStepChange,
+  controlRef,
 }: GraphTemplateProps) {
   return (
     <TemplateShell
@@ -79,6 +83,7 @@ export function GraphTemplate({
       embedded={embedded}
       displayOptions={displayOptions}
       onStepChange={onStepChange}
+      controlRef={controlRef}
       renderStage={({ currentStep }) => {
         const gs = currentStep.graphState ?? null;
         const posMap = gs ? resolveGraphPositions(gs.nodes) : new Map();
@@ -105,10 +110,10 @@ export function GraphTemplate({
               </div>
 
               {gs && gs.nodes.length > 0 ? (
-                <div className="w-full overflow-x-auto bg-[#0A0C0D] border border-white/10 rounded-xl p-3 flex justify-center">
+                <div className="w-full overflow-x-auto bg-[#0A0C0D] border border-white/10 rounded-xl p-2.5 sm:p-3">
                   <svg
                     viewBox="0 0 500 265"
-                    className="w-full max-w-[600px] h-auto"
+                    className="w-full min-w-[280px] max-w-[600px] h-auto mx-auto block"
                     role="img"
                     aria-label="Graph traversal visualization"
                   >

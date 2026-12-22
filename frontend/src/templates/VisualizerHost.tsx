@@ -1,3 +1,4 @@
+import type { MutableRefObject } from 'react';
 import { getActivePreset, type VisualizerConfig } from '../lib/types/visualizer';
 import { ArrayScanTemplate } from './ArrayScanTemplate';
 import { SortTemplate } from './SortTemplate';
@@ -12,6 +13,7 @@ import { TreeTemplate } from './TreeTemplate';
 import { GraphTemplate } from './GraphTemplate';
 import type {
   VisualizerDisplayOptions,
+  VisualizerPlaybackController,
   VisualizerStepEvent,
 } from './displayOptions';
 
@@ -21,6 +23,7 @@ interface VisualizerHostProps {
   embedded?: boolean;
   displayOptions?: Partial<VisualizerDisplayOptions>;
   onStepChange?: (event: VisualizerStepEvent) => void;
+  controlRef?: MutableRefObject<VisualizerPlaybackController | null>;
 }
 
 export function VisualizerHost({
@@ -29,156 +32,54 @@ export function VisualizerHost({
   embedded = true,
   displayOptions,
   onStepChange,
+  controlRef,
 }: VisualizerHostProps) {
   const { array, steps } = getActivePreset(config, presetIndex);
   const hasGridSteps = steps.some((step) => Boolean(step.grid));
   const hasRecursionTreeSteps = steps.some((step) => Boolean(step.recursionTree));
 
+  const commonProps = {
+    config,
+    presetIndex,
+    embedded,
+    displayOptions,
+    onStepChange,
+    controlRef,
+  };
+
   switch (config.meta.template) {
     case 'linked-list':
-      return (
-        <LinkedListTemplate
-          config={config}
-          presetIndex={presetIndex}
-          embedded={embedded}
-          displayOptions={displayOptions}
-          onStepChange={onStepChange}
-        />
-      );
+      return <LinkedListTemplate {...commonProps} />;
     case 'tree':
-      return (
-        <TreeTemplate
-          config={config}
-          presetIndex={presetIndex}
-          embedded={embedded}
-          displayOptions={displayOptions}
-          onStepChange={onStepChange}
-        />
-      );
+      return <TreeTemplate {...commonProps} />;
     case 'graph':
-      return (
-        <GraphTemplate
-          config={config}
-          presetIndex={presetIndex}
-          embedded={embedded}
-          displayOptions={displayOptions}
-          onStepChange={onStepChange}
-        />
-      );
+      return <GraphTemplate {...commonProps} />;
     case 'recursion-tree':
-      return (
-        <RecursionTreeTemplate
-          config={config}
-          presetIndex={presetIndex}
-          embedded={embedded}
-          displayOptions={displayOptions}
-          onStepChange={onStepChange}
-        />
-      );
+      return <RecursionTreeTemplate {...commonProps} />;
     case 'dp-table':
-      return (
-        <DPTableTemplate
-          config={config}
-          presetIndex={presetIndex}
-          embedded={embedded}
-          displayOptions={displayOptions}
-          onStepChange={onStepChange}
-        />
-      );
+      return <DPTableTemplate {...commonProps} />;
     case 'grid':
-      return (
-        <GridTemplate
-          config={config}
-          presetIndex={presetIndex}
-          embedded={embedded}
-          displayOptions={displayOptions}
-          onStepChange={onStepChange}
-        />
-      );
+      return <GridTemplate {...commonProps} />;
     case 'sort':
-      return (
-        <SortTemplate
-          config={config}
-          presetIndex={presetIndex}
-          embedded={embedded}
-          displayOptions={displayOptions}
-          onStepChange={onStepChange}
-        />
-      );
+      return <SortTemplate {...commonProps} />;
     case 'search':
-      return (
-        <SearchTemplate
-          config={config}
-          presetIndex={presetIndex}
-          embedded={embedded}
-          displayOptions={displayOptions}
-          onStepChange={onStepChange}
-        />
-      );
+      return <SearchTemplate {...commonProps} />;
     case 'two-pointer':
-      return (
-        <TwoPointerTemplate
-          config={config}
-          presetIndex={presetIndex}
-          embedded={embedded}
-          displayOptions={displayOptions}
-          onStepChange={onStepChange}
-        />
-      );
+      return <TwoPointerTemplate {...commonProps} />;
     case 'recursion':
     case 'generic':
       if (hasRecursionTreeSteps) {
-        return (
-          <RecursionTreeTemplate
-            config={config}
-            presetIndex={presetIndex}
-            embedded={embedded}
-            displayOptions={displayOptions}
-            onStepChange={onStepChange}
-          />
-        );
+        return <RecursionTreeTemplate {...commonProps} />;
       }
       if (hasGridSteps) {
-        return (
-          <GridTemplate
-            config={config}
-            presetIndex={presetIndex}
-            embedded={embedded}
-            displayOptions={displayOptions}
-            onStepChange={onStepChange}
-          />
-        );
+        return <GridTemplate {...commonProps} />;
       }
-      return (
-        <RecursionTemplate
-          config={config}
-          presetIndex={presetIndex}
-          embedded={embedded}
-          displayOptions={displayOptions}
-          onStepChange={onStepChange}
-        />
-      );
+      return <RecursionTemplate {...commonProps} />;
     case 'array-scan':
     default:
       if (array.length === 0) {
-        return (
-          <RecursionTemplate
-            config={config}
-            presetIndex={presetIndex}
-            embedded={embedded}
-            displayOptions={displayOptions}
-            onStepChange={onStepChange}
-          />
-        );
+        return <RecursionTemplate {...commonProps} />;
       }
-      return (
-        <ArrayScanTemplate
-          config={config}
-          presetIndex={presetIndex}
-          embedded={embedded}
-          displayOptions={displayOptions}
-          onStepChange={onStepChange}
-        />
-      );
+      return <ArrayScanTemplate {...commonProps} />;
   }
 }

@@ -7,6 +7,17 @@ export interface VisualizerStepEvent {
   stepIndex: number;
   totalSteps: number;
   step: Step;
+  isPlaying?: boolean;
+  playbackSpeed?: number;
+}
+
+export interface VisualizerPlaybackController {
+  prev: () => void;
+  next: () => void;
+  togglePlay: () => void;
+  reset: () => void;
+  jumpTo: (index: number) => void;
+  setSpeed: (ms: number) => void;
 }
 
 export interface VisualizerDisplayOptions {
@@ -19,6 +30,7 @@ export interface VisualizerDisplayOptions {
   density: VisualizerDensity;
   defaultSpeedMs: number;
   editorialCompact?: boolean;
+  hideInlinePlayback?: boolean;
 }
 
 export const DEFAULT_VISUALIZER_DISPLAY_OPTIONS: VisualizerDisplayOptions = {
@@ -31,6 +43,7 @@ export const DEFAULT_VISUALIZER_DISPLAY_OPTIONS: VisualizerDisplayOptions = {
   density: 'normal',
   defaultSpeedMs: 750,
   editorialCompact: false,
+  hideInlinePlayback: false,
 };
 
 export function resolveVisualizerDisplayOptions(

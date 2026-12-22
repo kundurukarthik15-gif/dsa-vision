@@ -1,5 +1,7 @@
-import { Suspense, lazy, useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { ConfirmedError, SupportedCodeLanguage } from '../../api';
+import { useIsMobile } from '../../hooks/useViewport';
+import { registerOverlayBackHandler } from '../../utils/capacitorMobile';
 
 interface CodeEditorPaneProps {
   value: string;
@@ -9,6 +11,9 @@ interface CodeEditorPaneProps {
   focusLine?: { line: number; seq: number } | null;
   confirmedErrors?: ConfirmedError[];
   readOnly?: boolean;
+  isMobile?: boolean;
+  onClear?: () => void;
+  onQuickGenerate?: () => void;
 }
 
 const LazyMonacoEditor = lazy(() => import('@monaco-editor/react'));
@@ -81,10 +86,27 @@ export function CodeEditorPane({
   focusLine = null,
   confirmedErrors = [],
   readOnly = false,
+  isMobile,
+  onClear,
+  onQuickGenerate,
 }: CodeEditorPaneProps) {
+  const viewportIsMobile = useIsMobile();
+  const isMobileMode = isMobile ?? viewportIsMobile;
+  const [fullScreen, setFullScreen] = useState(false);
   const editorRef = useRef<MonacoEditorInstance | null>(null);
   const monacoRef = useRef<MonacoGlobalApi | null>(null);
   const decorationRef = useRef<MonacoDecorationHandle | null>(null);
+
+  useEffect(() => {
+    if (!fullScreen) return;
+    return registerOverlayBackHandler(() => setFullScreen(false));
+  }, [fullScreen]);
+
+  const dismissSoftKeyboard = () => {
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  };
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -195,6 +217,8 @@ export function CodeEditorPane({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 8,
+          flexWrap: 'wrap',
           padding: '6px 12px',
           backgroundColor: '#0f172a',
           borderBottom: '1px solid #1e293b',
@@ -203,19 +227,94 @@ export function CodeEditorPane({
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
         }}
       >
-        <span>IDE Editor · {language}</span>
-        {activeLine ? (
-          <span style={{ color: '#a5b4fc', fontWeight: 600 }}>
-            Synced Line {activeLine}
-          </span>
-        ) : (
-          <span>Ready</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span>IDE Editor · {language}</span>
+          {activeLine ? (
+            <span style={{ color: '#a5b4fc', fontWeight: 600 }}>
+              Synced Line {activeLine}
+            </span>
+          ) : (
+            <span>Ready</span>
+          )}
+        </div>
+
+        {isMobileMode && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {!readOnly && value.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (onClear) {
+                    onClear();
+                  } else {
+                    onChange('');
+                  }
+                }}
+                style={{
+                  minHeight: 32,
+                  padding: '4px 9px',
+                  borderRadius: 6,
+                  border: '1px solid #334155',
+                  backgroundColor: '#1e293b',
+                  color: '#cbd5e1',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Clear
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setFullScreen((prev) => !prev)}
+              style={{
+                minHeight: 32,
+                padding: '4px 9px',
+                borderRadius: 6,
+                border: '1px solid #334155',
+                backgroundColor: fullScreen ? '#5B82FF' : '#1e293b',
+                color: fullScreen ? '#080A0F' : '#cbd5e1',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {fullScreen ? 'Compact' : 'Full'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                dismissSoftKeyboard();
+                onQuickGenerate?.();
+              }}
+              style={{
+                minHeight: 32,
+                padding: '4px 10px',
+                borderRadius: 6,
+                border: '1px solid #5B82FF',
+                backgroundColor: 'rgba(91, 130, 255, 0.2)',
+                color: '#93B0FF',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {onQuickGenerate ? 'Done · Run' : 'Done'}
+            </button>
+          </div>
         )}
       </div>
 
       <Suspense fallback={fallbackTextarea}>
         <LazyMonacoEditor
-          height="clamp(230px, 38vh, 340px)"
+          height={
+            isMobileMode
+              ? fullScreen
+                ? 'min(70vh, 540px)'
+                : 'clamp(240px, 42vh, 360px)'
+              : 'clamp(230px, 38vh, 340px)'
+          }
           language={MONACO_LANGUAGE_MAP[language]}
           theme="vs-dark"
           value={value}
@@ -226,8 +325,18 @@ export function CodeEditorPane({
           }}
           options={{
             minimap: { enabled: false },
-            fontSize: 13,
-            lineHeight: 20,
+            folding: !isMobileMode,
+            lineNumbers: 'on',
+            lineNumbersMinChars: isMobileMode ? 3 : 5,
+            glyphMargin: !isMobileMode,
+            lineDecorationsWidth: isMobileMode ? 4 : 10,
+            wordWrap: isMobileMode ? 'on' : 'off',
+            hover: { enabled: isMobileMode ? 'off' : 'on' },
+            quickSuggestions: !isMobileMode,
+            parameterHints: { enabled: !isMobileMode },
+            smoothScrolling: true,
+            fontSize: isMobileMode ? 14 : 13,
+            lineHeight: isMobileMode ? 22 : 20,
             scrollBeyondLastLine: false,
             automaticLayout: true,
             tabSize: 4,

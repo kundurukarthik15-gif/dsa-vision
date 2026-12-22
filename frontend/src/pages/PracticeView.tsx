@@ -166,7 +166,7 @@ export default function PracticeView({
       <div
         className="editorial-card"
         style={{
-          padding: 24,
+          padding: 'clamp(14px, 3vw, 24px)',
           display: 'flex',
           flexDirection: 'column',
           gap: 16,
@@ -305,7 +305,11 @@ export default function PracticeView({
         )}
 
         {activeTab === 'problems' && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div
+            className="practice-chip-strip"
+            style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}
+          >
           <button
             type="button"
             onClick={() => setCategoryFilter('all')}
@@ -340,8 +344,12 @@ export default function PracticeView({
               </button>
             );
           })}
+          </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto', flexWrap: 'wrap' }}>
+          <div
+            className="practice-filter-controls"
+            style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+          >
             <input
               aria-label="Search practice problems"
               type="search"
@@ -349,13 +357,14 @@ export default function PracticeView({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search problem or pattern..."
               style={{
-                padding: '6px 12px',
+                padding: '8px 12px',
                 borderRadius: 9999,
                 border: '1px solid rgba(255, 255, 255, 0.1)',
                 backgroundColor: '#0A0C0D',
                 color: '#F3F5F7',
-                fontSize: '12px',
-                minWidth: 190,
+                fontSize: '13px',
+                minWidth: 0,
+                flex: '1 1 200px',
               }}
             />
 
@@ -366,7 +375,7 @@ export default function PracticeView({
                 setDifficultyFilter(e.target.value as 'all' | CatalogDifficulty)
               }
               style={{
-                padding: '6px 12px',
+                padding: '8px 12px',
                 borderRadius: 9999,
                 border: '1px solid rgba(255, 255, 255, 0.1)',
                 backgroundColor: '#0A0C0D',
@@ -380,7 +389,7 @@ export default function PracticeView({
               <option value="Hard">Hard</option>
             </select>
           </div>
-        </div>
+          </div>
         )}
       </div>
 
@@ -414,7 +423,7 @@ export default function PracticeView({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
             gap: 14,
           }}
         >

@@ -10,7 +10,10 @@ function escapeTitle(text: string): string {
 }
 
 function serializeConfigSafely(config: VisualizerConfig): string {
-  return JSON.stringify(config).replace(/</g, '\\u003c');
+  return JSON.stringify(config)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 }
 
 export function buildStandaloneFilename(config: VisualizerConfig): string {
@@ -783,15 +786,35 @@ export function createStandaloneHtml(config: VisualizerConfig): string {
 </html>`;
 }
 
-export function downloadStandaloneHtml(config: VisualizerConfig): void {
+export function downloadStandaloneHtml(config: VisualizerConfig): string {
+  const filename = buildStandaloneFilename(config);
   const html = createStandaloneHtml(config);
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
+  const canUseBlobUrl =
+    typeof Blob !== 'undefined' &&
+    typeof URL !== 'undefined' &&
+    typeof URL.createObjectURL === 'function';
+
+  const url = canUseBlobUrl
+    ? URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+    : `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = buildStandaloneFilename(config);
-  document.body.appendChild(anchor);
+  anchor.download = filename;
+  anchor.rel = 'noopener';
+  anchor.style.display = 'none';
+
+  const parent = document.body ?? document.documentElement;
+  parent?.appendChild(anchor);
   anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  if (typeof anchor.remove === 'function') {
+    anchor.remove();
+  } else {
+    parent?.removeChild(anchor);
+  }
+
+  if (canUseBlobUrl && url.startsWith('blob:') && typeof URL.revokeObjectURL === 'function') {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return filename;
 }

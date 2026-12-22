@@ -1,8 +1,10 @@
+import type { MutableRefObject } from 'react';
 import type { VisualizerConfig } from '../lib/types/visualizer';
 import { TemplateShell } from './TemplateShell';
 
 import type {
   VisualizerDisplayOptions,
+  VisualizerPlaybackController,
   VisualizerStepEvent,
 } from './displayOptions';
 
@@ -12,6 +14,7 @@ interface RecursionTemplateProps {
   embedded?: boolean;
   displayOptions?: Partial<VisualizerDisplayOptions>;
   onStepChange?: (event: VisualizerStepEvent) => void;
+  controlRef?: MutableRefObject<VisualizerPlaybackController | null>;
 }
 
 const VALID_PARENS_TOKENS = ['(', '[', '{', '}', ']', ')'] as const;
@@ -23,6 +26,7 @@ export function RecursionTemplate({
   embedded = true,
   displayOptions,
   onStepChange,
+  controlRef,
 }: RecursionTemplateProps) {
   const algoLower = config.meta.algorithm.toLowerCase();
   const isValidParens = algoLower.includes('parentheses');
@@ -36,6 +40,7 @@ export function RecursionTemplate({
       embedded={embedded}
       displayOptions={displayOptions}
       onStepChange={onStepChange}
+      controlRef={controlRef}
       renderStage={({ currentStep }) => {
         const stack = currentStep.stack ?? [];
         const activeVarEntries = config.watchVars.map((w) => ({

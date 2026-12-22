@@ -1,8 +1,10 @@
+import type { MutableRefObject } from 'react';
 import type { HighlightKind, Step, VisualizerConfig } from '../lib/types/visualizer';
 import { TemplateShell } from './TemplateShell';
 
 import type {
   VisualizerDisplayOptions,
+  VisualizerPlaybackController,
   VisualizerStepEvent,
 } from './displayOptions';
 
@@ -12,6 +14,7 @@ interface SortTemplateProps {
   embedded?: boolean;
   displayOptions?: Partial<VisualizerDisplayOptions>;
   onStepChange?: (event: VisualizerStepEvent) => void;
+  controlRef?: MutableRefObject<VisualizerPlaybackController | null>;
 }
 
 function resolveArrayAtStep(
@@ -130,6 +133,7 @@ export function SortTemplate({
   embedded = true,
   displayOptions,
   onStepChange,
+  controlRef,
 }: SortTemplateProps) {
   return (
     <TemplateShell
@@ -138,6 +142,7 @@ export function SortTemplate({
       embedded={embedded}
       displayOptions={displayOptions}
       onStepChange={onStepChange}
+      controlRef={controlRef}
       renderStage={({ nums, steps, currentStep, currentStepIndex }) => {
         const values = resolveArrayAtStep(nums, steps, currentStepIndex);
         const minVal = values.length > 0 ? Math.min(...values, 0) : 0;
@@ -197,7 +202,8 @@ export function SortTemplate({
               </div>
             )}
 
-            <div className="flex items-end justify-center gap-1.5 sm:gap-3 pt-4 pb-3 px-2 sm:px-3 h-52 sm:h-56 max-w-full bg-[#0A0C0D] rounded-xl border border-white/10 overflow-x-auto">
+            <div className="w-full max-w-full bg-[#0A0C0D] rounded-xl border border-white/10 overflow-x-auto">
+              <div className="w-max min-w-full mx-auto flex items-end justify-center gap-1.5 sm:gap-3 pt-4 pb-3 px-2.5 sm:px-3 h-48 sm:h-56">
               {values.map((val, idx) => {
                 const state = resolveBarState(currentStep, idx);
                 const heightPct = Math.max(
@@ -208,7 +214,7 @@ export function SortTemplate({
                 return (
                   <div
                     key={idx}
-                    className="flex flex-col items-center justify-end h-full min-w-[2rem] sm:min-w-[3rem] gap-1.5"
+                    className="flex flex-col items-center justify-end h-full min-w-[1.75rem] sm:min-w-[3rem] gap-1.5"
                   >
                     <span className="text-xs font-mono font-bold text-[#F3F5F7]">
                       {val}
@@ -225,6 +231,7 @@ export function SortTemplate({
                   </div>
                 );
               })}
+              </div>
             </div>
           </div>
         );

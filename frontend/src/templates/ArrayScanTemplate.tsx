@@ -1,5 +1,5 @@
 import './tailwind-scoped.css';
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo, type MutableRefObject } from 'react';
 import type {
   VisualizerConfig, Step, WatchVar, Color, ChartPoint,
 } from '../lib/types/visualizer';
@@ -8,6 +8,7 @@ import { EditorialStageBar } from './EditorialStageBar';
 import {
   resolveVisualizerDisplayOptions,
   type VisualizerDisplayOptions,
+  type VisualizerPlaybackController,
   type VisualizerStepEvent,
 } from './displayOptions';
 import { formatVerificationBadge } from './templateStyles';
@@ -38,6 +39,7 @@ interface Props {
   embedded?: boolean;
   displayOptions?: Partial<VisualizerDisplayOptions>;
   onStepChange?: (event: VisualizerStepEvent) => void;
+  controlRef?: MutableRefObject<VisualizerPlaybackController | null>;
 }
 
 export function ArrayScanTemplate({
@@ -46,6 +48,7 @@ export function ArrayScanTemplate({
   embedded = true,
   displayOptions,
   onStepChange,
+  controlRef,
 }: Props) {
   const opts = resolveVisualizerDisplayOptions(displayOptions);
   const preset = config.presets?.[presetIndex];
@@ -71,9 +74,11 @@ export function ArrayScanTemplate({
         stepIndex: currentStepIndex,
         totalSteps: steps.length,
         step: currentStep,
+        isPlaying,
+        playbackSpeed,
       });
     }
-  }, [currentStep, currentStepIndex, steps.length, onStepChange]);
+  }, [currentStep, currentStepIndex, steps.length, isPlaying, playbackSpeed, onStepChange]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -122,6 +127,21 @@ export function ArrayScanTemplate({
     setIsPlaying(false);
     setCurrentStepIndex(Math.max(0, Math.min(idx, steps.length - 1)));
   }, [steps.length]);
+
+  useEffect(() => {
+    if (!controlRef) return;
+    controlRef.current = {
+      prev: stepBackward,
+      next: stepForward,
+      togglePlay,
+      reset,
+      jumpTo,
+      setSpeed: setPlaybackSpeed,
+    };
+    return () => {
+      controlRef.current = null;
+    };
+  }, [controlRef, stepBackward, stepForward, togglePlay, reset, jumpTo]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -266,17 +286,17 @@ export function ArrayScanTemplate({
 
   const outerGridPad =
     opts.density === 'compact'
-      ? 'p-3 gap-3'
+      ? 'p-2.5 sm:p-3 gap-2.5 sm:gap-3'
       : opts.density === 'comfortable'
-        ? 'p-5 sm:p-7 gap-6'
-        : 'p-4 sm:p-5 gap-5';
+        ? 'p-4 sm:p-7 gap-4 sm:gap-6'
+        : 'p-3 sm:p-5 gap-3.5 sm:gap-5';
 
   const colGap =
     opts.density === 'compact'
       ? 'gap-2.5'
       : opts.density === 'comfortable'
-        ? 'gap-5'
-        : 'gap-4';
+        ? 'gap-4 sm:gap-5'
+        : 'gap-3 sm:gap-4';
 
   const playbackCard = (
     <div className="bg-[#121517] border border-white/10 rounded-2xl p-4 shadow-xl flex flex-col gap-3.5 min-w-0">
@@ -445,7 +465,7 @@ export function ArrayScanTemplate({
               totalSteps={steps.length}
             />
 
-            {playbackCard}
+            {!opts.hideInlinePlayback && playbackCard}
           </section>
         )}
 
@@ -454,10 +474,10 @@ export function ArrayScanTemplate({
             className={`${showCodeColumn ? 'lg:col-span-7' : 'lg:col-span-12'
               } min-w-0 w-full flex flex-col ${colGap}`}
           >
-            {!showCodeColumn && !opts.editorialCompact && playbackCard}
+            {!showCodeColumn && !opts.editorialCompact && !opts.hideInlinePlayback && playbackCard}
 
             {opts.showExecutionState && (hasArrayStage ? (
-              <div className="bg-[#121517] border border-white/10 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col gap-4 min-w-0 overflow-hidden">
+              <div className="bg-[#121517] border border-white/10 rounded-2xl p-3 sm:p-5 shadow-xl flex flex-col gap-3 sm:gap-4 min-w-0 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-[#9BA3AE] m-0">
                     Array & Subarray Windows
@@ -475,7 +495,8 @@ export function ArrayScanTemplate({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 py-5 px-2 min-h-[140px] max-w-full bg-[#0A0C0D] rounded-xl border border-white/10">
+                <div className="w-full overflow-x-auto bg-[#0A0C0D] rounded-xl border border-white/10">
+                  <div className="w-max min-w-full mx-auto flex flex-nowrap sm:flex-wrap items-center justify-center gap-2 sm:gap-3 py-4 sm:py-5 px-3 min-h-[132px]">
                   {nums.map((val, idx) => {
                     const isCurrent = currentStep.currentIndex === idx;
                     const inActive =
@@ -487,7 +508,7 @@ export function ArrayScanTemplate({
                       idx >= currentStep.bestRange[0] &&
                       idx <= currentStep.bestRange[1];
 
-                    const boxBase = 'relative flex flex-col items-center justify-center w-12 sm:w-14 h-12 sm:h-14 rounded-xl font-mono transition-all duration-200 ';
+                    const boxBase = 'relative flex flex-col items-center justify-center w-11 sm:w-14 h-11 sm:h-14 rounded-xl font-mono transition-all duration-200 ';
                     const boxBg = inActive ? 'bg-[#5B82FF]/20 text-[#F3F5F7] ' : 'bg-[#171B1E] text-[#F3F5F7] ';
                     const boxRing = inBest
                       ? 'ring-2 ring-[#2DD4A7] editorial-emerald-glow '
@@ -522,6 +543,7 @@ export function ArrayScanTemplate({
                       </div>
                     );
                   })}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
@@ -564,17 +586,19 @@ export function ArrayScanTemplate({
               </div>
             ))}
 
-            <EditorialStageBar
-              step={currentStep}
-              stepIndex={currentStepIndex}
-              totalSteps={steps.length}
-              isPlaying={isPlaying}
-              playbackSpeed={playbackSpeed}
-              onPrev={stepBackward}
-              onTogglePlay={togglePlay}
-              onNext={stepForward}
-              onSpeedChange={setPlaybackSpeed}
-            />
+            {!opts.hideInlinePlayback && (
+              <EditorialStageBar
+                step={currentStep}
+                stepIndex={currentStepIndex}
+                totalSteps={steps.length}
+                isPlaying={isPlaying}
+                playbackSpeed={playbackSpeed}
+                onPrev={stepBackward}
+                onTogglePlay={togglePlay}
+                onNext={stepForward}
+                onSpeedChange={setPlaybackSpeed}
+              />
+            )}
 
             {opts.showExplanation && !opts.editorialCompact && (
               <div className="bg-[#121517] border border-white/10 rounded-2xl p-4 shadow-lg min-w-0 overflow-hidden">
@@ -604,11 +628,11 @@ export function ArrayScanTemplate({
 
             {opts.showVariableCards && !opts.editorialCompact && (
               <div
-                className={`grid gap-3 min-w-0 ${config.watchVars.length >= 4
-                  ? 'grid-cols-2'
+                className={`grid gap-2.5 sm:gap-3 min-w-0 ${config.watchVars.length >= 4
+                  ? 'grid-cols-1 min-[360px]:grid-cols-2'
                   : config.watchVars.length === 3
                     ? 'grid-cols-1 sm:grid-cols-3'
-                    : 'grid-cols-2'
+                    : 'grid-cols-1 min-[360px]:grid-cols-2'
                   }`}
               >
                 {config.watchVars.map(w => (

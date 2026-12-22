@@ -150,6 +150,7 @@ describe('Phase 7 Editorial LearnHome & PatternsCatalog', () => {
     const text = extractText(mockRoot);
 
     expect(text).toContain('Learn data structures and algorithms, step by step.');
+    expect(text).not.toContain('Try a quiz');
     expect(text).toContain('Bubble Sort');
     expect(text).toContain('One pass bubbles up the largest');
     expect(text).toContain('comparing these two');
@@ -344,11 +345,13 @@ describe('Phase 7 Editorial LearnHome & PatternsCatalog', () => {
 
     const mockRoot = container as unknown as MockDomNode;
     const text = extractText(mockRoot);
-    expect(text).toContain('Visual DSA');
+    expect(text).toContain('DSA Vision');
+    expect(text).toContain('K A R T H I K');
     expect(text).toContain('Learn');
     expect(text).toContain('Studio');
     expect(text).toContain('Practice');
-    expect(text).toContain('Open Source · No login needed');
+    expect(text).not.toContain('Open Source');
+    expect(text).not.toContain('Try a quiz');
     expect(text).not.toContain('Patterns');
     expect(text).not.toContain('Dashboard');
     expect(text).not.toContain('Sign In');

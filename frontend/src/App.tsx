@@ -1,6 +1,12 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePlaybackStore, useCurrentStep } from './store/playbackStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { useIsMobile } from './hooks/useViewport';
+import {
+  configureNativeStatusBar,
+  setupAndroidBackButton,
+  triggerLightHaptic,
+} from './utils/capacitorMobile';
 import VisualizationCanvas from './components/VisualizationCanvas';
 import SourceCodePanel from './components/SourceCodePanel';
 import ProgressIndicator from './components/ProgressIndicator';
@@ -72,6 +78,7 @@ const DEFAULT_ALGORITHM_ID = 'array-linear-search';
 // ---------------------------------------------------------------------------
 
 function MainApp() {
+  const isMobile = useIsMobile();
   const [selectedAlgorithm, setSelectedAlgorithm] = useState<string>(DEFAULT_ALGORITHM_ID);
   const [localFormError, setLocalFormError] = useState<string | null>(null);
 
@@ -92,6 +99,47 @@ function MainApp() {
   >('learn');
   const [practiceSubMode, setPracticeSubMode] = useState<'problems' | 'classic'>('problems');
   const [studioPreset, setStudioPreset] = useState<StudioPresetPayload | null>(null);
+  const viewHistoryRef = useRef<Array<'learn' | 'generator' | 'visualizer'>>([]);
+
+  const selectTab = useCallback(
+    (nextView: 'learn' | 'generator' | 'visualizer') => {
+      if (nextView !== 'visualizer') {
+        pause();
+      } else {
+        setPracticeSubMode('problems');
+      }
+      setActiveView((prev) => {
+        if (prev !== nextView) {
+          viewHistoryRef.current = [...viewHistoryRef.current.slice(-10), prev];
+        }
+        return nextView;
+      });
+      void triggerLightHaptic();
+    },
+    [pause]
+  );
+
+  useEffect(() => {
+    void configureNativeStatusBar();
+    return setupAndroidBackButton(() => {
+      if (activeView === 'visualizer' && practiceSubMode === 'classic') {
+        setPracticeSubMode('problems');
+        return true;
+      }
+      const prev = viewHistoryRef.current.pop();
+      if (prev) {
+        pause();
+        setActiveView(prev);
+        return true;
+      }
+      if (activeView !== 'learn') {
+        pause();
+        setActiveView('learn');
+        return true;
+      }
+      return false;
+    });
+  }, [activeView, practiceSubMode, pause]);
 
   const handleOpenLearningTopic = useCallback(
     (topic: LearningTopic, autoGenerate = true) => {
@@ -105,7 +153,12 @@ function MainApp() {
         instructions: topic.instructions,
         autoGenerate,
       });
-      setActiveView('generator');
+      setActiveView((prev) => {
+        if (prev !== 'generator') {
+          viewHistoryRef.current = [...viewHistoryRef.current.slice(-10), prev];
+        }
+        return 'generator';
+      });
     },
     [pause]
   );
@@ -327,7 +380,7 @@ function MainApp() {
                   className="font-serif-editorial"
                   style={{ fontSize: '21px', fontWeight: 500, letterSpacing: '-0.02em' }}
                 >
-                  Visual DSA
+                  DSA Vision
                 </span>
               </button>
             </div>
@@ -359,14 +412,7 @@ function MainApp() {
                     key={tab.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => {
-                      if (tab.id !== 'visualizer') {
-                        pause();
-                      } else {
-                        setPracticeSubMode('problems');
-                      }
-                      setActiveView(tab.id);
-                    }}
+                    onClick={() => selectTab(tab.id)}
                     style={{
                       padding: '6px 14px',
                       fontSize: '13px',
@@ -385,25 +431,45 @@ function MainApp() {
               })}
             </nav>
 
-            {/* Open Source Pill */}
-            <span
-              className="desktop-only-pill"
-              style={{
-                height: 36,
-                padding: '0 14px',
-                borderRadius: 9999,
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                backgroundColor: '#121517',
-                color: '#9BA3AE',
-                fontSize: '12px',
-                fontWeight: 500,
-                display: 'inline-flex',
-                alignItems: 'center',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              Open Source · No login needed
-            </span>
+            {/* Right Desktop Spacer to Keep 3-Tab Pill Centered */}
+            <div aria-hidden="true" className="desktop-only-pill" style={{ width: 130 }} />
+
+            {/* Compact Mobile Top Meta (< 768px) */}
+            {isMobile && (
+              <div className="mobile-only-header-meta">
+                <span
+                  style={{
+                    padding: '4px 9px',
+                    borderRadius: 9999,
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    backgroundColor: 'rgba(91, 130, 255, 0.16)',
+                    border: '1px solid rgba(91, 130, 255, 0.35)',
+                    color: '#93B0FF',
+                  }}
+                >
+                  {activeView === 'learn'
+                    ? 'Learn'
+                    : activeView === 'generator'
+                    ? 'Studio'
+                    : 'Practice'}
+                </span>
+                <span
+                  style={{
+                    padding: '4px 8px',
+                    borderRadius: 9999,
+                    fontSize: '10px',
+                    fontWeight: 500,
+                    backgroundColor: '#121517',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    color: '#9BA3AE',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Open Source
+                </span>
+              </div>
+            )}
           </div>
         </header>
 
@@ -489,7 +555,6 @@ function MainApp() {
                 pause();
                 setActiveView('generator');
               }}
-              onTryPractice={() => setActiveView('visualizer')}
             />
           ) : activeView === 'generator' ? (
             <CodeGeneratorTab initialPreset={studioPreset} />
@@ -919,6 +984,75 @@ function MainApp() {
               )}
             </>
           )}
+
+          {/* ── Editorial Full-Width Array Footer ──────────────────────────── */}
+          <footer
+            aria-label="Site footer"
+            style={{
+              marginTop: 28,
+              paddingTop: 24,
+              paddingBottom: 12,
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+              width: '100%',
+            }}
+          >
+            <div
+              role="list"
+              aria-label="KARTHIK array"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+                gap: 'clamp(6px, 1.2vw, 14px)',
+                width: '100%',
+              }}
+            >
+              {(['K', 'A', 'R', 'T', 'H', 'I', 'K'] as const).map((ch, idx) => {
+                const isPointerEdge = idx === 0 || idx === 3 || idx === 6;
+                const accent =
+                  idx === 0
+                    ? '#5B82FF'
+                    : idx === 3
+                    ? '#F08A4B'
+                    : idx === 6
+                    ? '#2DD4A7'
+                    : 'rgba(255, 255, 255, 0.14)';
+                const bg =
+                  idx === 0
+                    ? 'rgba(91, 130, 255, 0.14)'
+                    : idx === 3
+                    ? 'rgba(240, 138, 75, 0.14)'
+                    : idx === 6
+                    ? 'rgba(45, 212, 167, 0.14)'
+                    : '#121517';
+                return (
+                  <div
+                    key={`${ch}-${idx}`}
+                    role="listitem"
+                    style={{
+                      width: '100%',
+                      height: 'clamp(64px, 11vw, 128px)',
+                      borderRadius: 'clamp(10px, 1.4vw, 18px)',
+                      border: `2px solid ${accent}`,
+                      backgroundColor: bg,
+                      color: '#F3F5F7',
+                      fontFamily: 'var(--mono)',
+                      fontSize: 'clamp(1.5rem, 4.2vw, 3.25rem)',
+                      fontWeight: 700,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxSizing: 'border-box',
+                      boxShadow: isPointerEdge
+                        ? `0 10px 28px -10px ${accent}`
+                        : 'none',
+                    }}
+                  >
+                    {ch}
+                  </div>
+                );
+              })}
+            </div>
+          </footer>
         </div>
 
         {/* ── Mobile Bottom Tab Navigation (< 768px) ───────────────────────── */}
@@ -928,9 +1062,9 @@ function MainApp() {
         >
           {(
             [
-              { id: 'learn', label: 'Learn', icon: '◎' },
-              { id: 'generator', label: 'Studio', icon: '⚡' },
-              { id: 'visualizer', label: 'Practice', icon: '◈' },
+              { id: 'learn', label: 'Learn' },
+              { id: 'generator', label: 'Studio' },
+              { id: 'visualizer', label: 'Practice' },
             ] as const
           ).map((tab) => {
             const active = activeView === tab.id;
@@ -939,34 +1073,46 @@ function MainApp() {
                 key={`mob-${tab.id}`}
                 type="button"
                 aria-pressed={active}
-                onClick={() => {
-                  if (tab.id !== 'visualizer') {
-                    pause();
-                  } else {
-                    setPracticeSubMode('problems');
-                  }
-                  setActiveView(tab.id);
-                }}
+                onClick={() => selectTab(tab.id)}
                 style={{
                   flex: 1,
-                  minHeight: 44,
+                  minHeight: 48,
                   padding: '6px 8px',
                   borderRadius: 12,
-                  border: 'none',
+                  border: active
+                    ? '1px solid rgba(91, 130, 255, 0.35)'
+                    : '1px solid transparent',
                   cursor: 'pointer',
-                  backgroundColor: active ? 'rgba(91, 130, 255, 0.18)' : 'transparent',
+                  backgroundColor: active ? 'rgba(91, 130, 255, 0.16)' : 'transparent',
                   color: active ? '#5B82FF' : '#9BA3AE',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 2,
+                  gap: 3,
                   fontSize: '11px',
                   fontWeight: active ? 700 : 500,
                 }}
               >
-                <span aria-hidden="true" style={{ fontSize: '14px', lineHeight: 1 }}>
-                  {tab.icon}
+                <span aria-hidden="true" style={{ display: 'inline-flex', lineHeight: 1 }}>
+                  {tab.id === 'learn' ? (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                    </svg>
+                  ) : tab.id === 'generator' ? (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="16 18 22 12 16 6" />
+                      <polyline points="8 6 2 12 8 18" />
+                    </svg>
+                  ) : (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                    </svg>
+                  )}
                 </span>
                 <span>{tab.label}</span>
               </button>

@@ -82,7 +82,7 @@ const VisualizationCanvas = () => {
       <div
         style={{
           width: '100%',
-          height: 600,
+          height: 'clamp(300px, 48vh, 600px)',
           border: '1px solid #1e293b',
           borderRadius: 8,
           display: 'flex',
@@ -102,7 +102,7 @@ const VisualizationCanvas = () => {
     <div
       style={{
         width: '100%',
-        height: '600px',
+        height: 'clamp(320px, 52vh, 600px)',
         border: '1px solid #1e293b',
         borderRadius: 8,
         overflow: 'hidden',

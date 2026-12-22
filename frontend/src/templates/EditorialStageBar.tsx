@@ -37,19 +37,20 @@ export function EditorialStageBar({
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: 12,
-        padding: '12px 16px',
+        padding: '12px 14px',
         borderRadius: 14,
         backgroundColor: '#121517',
         border: '1px solid rgba(255, 255, 255, 0.08)',
       }}
     >
-      <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+      <div style={{ flex: '1 1 220px', minWidth: 0 }}>
         <div
           style={{
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
-            gap: 8,
-            marginBottom: 3,
+            gap: 6,
+            marginBottom: 4,
           }}
         >
           <span
@@ -59,6 +60,7 @@ export function EditorialStageBar({
               fontFamily: 'var(--mono)',
               color: '#F08A4B',
               letterSpacing: '0.02em',
+              flexShrink: 0,
             }}
           >
             Step {stepIndex + 1} / {totalSteps}
@@ -69,21 +71,19 @@ export function EditorialStageBar({
               fontSize: '12px',
               fontWeight: 600,
               color: '#F3F5F7',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
+              wordBreak: 'break-word',
             }}
           >
             {step.title}
           </span>
         </div>
         <p
-          className="m-0 text-xs text-[#9BA3AE] leading-relaxed [&_code]:bg-[#171B1E] [&_code]:text-[#F3F5F7] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded"
+          className="m-0 text-xs text-[#9BA3AE] leading-relaxed break-words [&_code]:bg-[#171B1E] [&_code]:text-[#F3F5F7] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded"
           dangerouslySetInnerHTML={{ __html: step.explanation }}
         />
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
         <div
           style={{
             display: 'inline-flex',
